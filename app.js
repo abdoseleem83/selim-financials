@@ -9241,10 +9241,7 @@ function BalanceSheet({
       amount: 0
     }];
     const capSum = sum(capital);
-    const eqRows = [{
-      t: "sec",
-      text: "حقوق الملكية"
-    }, ...group("رأس المال", capital, capSum), ...(drawings.length ? group("جاري الشركاء", drawings, sum(drawings)) : []), ...group("أرباح محتجزة سنوات سابقة", retRows, sum(retained) + (f.priorYearsRetained || 0)), {
+    const profitRows = [{
       t: "plain",
       text: "أرباح الفترة الجارية (من بداية السنة)",
       v: f.netProfit,
@@ -9258,6 +9255,10 @@ function BalanceSheet({
       text: "تسوية أرصدة افتتاحية مُرحّلة من النظام",
       v: settle
     }] : [])];
+    const eqRows = [{
+      t: "sec",
+      text: "حقوق الملكية"
+    }, ...group("رأس المال", capital, capSum), ...group("أرباح محتجزة سنوات سابقة", retRows, sum(retained) + (f.priorYearsRetained || 0)), ...profitRows, ...(drawings.length ? group("جاري الشركاء", drawings, sum(drawings)) : [])];
     // الأصول: أزرق | الخصوم وحقوق الملكية: أخضر — الخط أسود في كل مكان، واللون في الخلفيات والإطارات
     const THEME_A = {
       main: "#0F4C98",
@@ -9303,11 +9304,11 @@ function BalanceSheet({
         colSpan: 2,
         style: {
           ...base,
-          color: RD,
-          background: th.sec,
+          color: "#fff",
+          background: th.main,
           fontWeight: 800,
-          fontSize: 14,
-          borderBottom: `1.5px solid ${th.main}`
+          fontSize: 15,
+          padding: "9px 10px"
         }
       }, x.text));
       if (x.t === "group") return /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("td", {
@@ -9316,7 +9317,8 @@ function BalanceSheet({
           ...base,
           color: RD,
           background: th.group,
-          fontWeight: 800
+          fontWeight: 800,
+          borderBottom: `1.5px solid ${th.main}`
         }
       }, x.text));
       if (x.t === "note") return /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("td", {
@@ -9330,9 +9332,10 @@ function BalanceSheet({
         style: {
           ...base,
           color: RD,
-          background: th.sub,
+          background: th.total,
           fontWeight: 800,
-          borderTop: `1px solid ${th.main}66`
+          fontSize: 13.5,
+          borderTop: `2px solid ${th.main}`
         }
       }, x.text), /*#__PURE__*/React.createElement("td", {
         className: "tb-amt",
@@ -9340,8 +9343,9 @@ function BalanceSheet({
           ...amt,
           color: RD,
           fontWeight: 800,
-          background: th.sub,
-          borderTop: `1px solid ${th.main}66`
+          fontSize: 13.5,
+          background: th.total,
+          borderTop: `2px solid ${th.main}`
         }
       }, fmt(x.v)));
       if (x.t === "plain") return /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("td", {
@@ -9409,6 +9413,36 @@ function BalanceSheet({
         width: "36%"
       }
     })), /*#__PURE__*/React.createElement("tbody", null, children));
+    // تقسيم البنود لصناديق صغيرة: كل مجموعة (عنوان + بنودها + إجماليها) في صندوق مستقل
+    const chunkRows = rows => {
+      const out = [];
+      let cur = null;
+      rows.forEach(x => {
+        if (x.t === "sec") {
+          cur = null;
+          out.push({ sec: x });
+          return;
+        }
+        if (x.t === "group") {
+          cur = { rows: [x], kind: "group" };
+          out.push(cur);
+          return;
+        }
+        if (x.t === "sub") {
+          if (cur) cur.rows.push(x);
+          else out.push({ rows: [x] });
+          cur = null;
+          return;
+        }
+        const kind = x.t === "item" ? "item" : "plain";
+        if (!cur || cur.kind !== kind && !(cur.kind === "group" && kind === "item")) {
+          cur = { rows: [], kind };
+          out.push(cur);
+        }
+        cur.rows.push(x);
+      });
+      return out;
+    };
     // خلية جانبية: البنود فوق، والإجمالي مثبّت في آخرها — فالإجماليات بتبقى قصاد بعض في نفس الصف
     const Cell = ({
       rows,
@@ -9434,7 +9468,7 @@ function BalanceSheet({
           borderBottomRightRadius: 10
         } : {}),
         overflow: "hidden",
-        background: "#fff"
+        background: kind === "head" || kind === "grand" ? "#fff" : th.zebra
       }
     }, kind === "head" ? /*#__PURE__*/React.createElement("div", {
       style: {
@@ -9445,12 +9479,31 @@ function BalanceSheet({
         textAlign: "center",
         padding: "11px 8px"
       }
-    }, total) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Tbl, null, rows.map((x, i) => /*#__PURE__*/React.createElement(RowOf, {
+    }, total) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: "0 0 4px"
+      }
+    }, chunkRows(rows).map((c, ci) => c.sec ? /*#__PURE__*/React.createElement(Tbl, {
+      key: ci
+    }, /*#__PURE__*/React.createElement(RowOf, {
+      x: c.sec,
+      i: 0,
+      th: th
+    })) : /*#__PURE__*/React.createElement("div", {
+      key: ci,
+      style: {
+        margin: "8px 8px",
+        border: `1.5px solid ${th.main}`,
+        borderRadius: 8,
+        overflow: "hidden",
+        background: "#fff"
+      }
+    }, /*#__PURE__*/React.createElement(Tbl, null, c.rows.map((x, i) => /*#__PURE__*/React.createElement(RowOf, {
       key: i,
       x: x,
       i: i,
       th: th
-    }))), /*#__PURE__*/React.createElement("div", {
+    })))))), /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: "auto"
       }
