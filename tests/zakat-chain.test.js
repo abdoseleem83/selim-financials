@@ -55,11 +55,11 @@ test("إجمالي وعاء الزكاة مايتأثرش بمكان البند 
 });
 
 /* عيار الذهب: النصاب = 85 جرام × سعر جرام العيار المختار. دار الإفتاء المصرية = عيار 21. */
-test("عيار الذهب: القديم من غير اختيار = 24، والمختار 21 بيتسجّل", () => {
+test("عيار الذهب: القديم من غير اختيار = 21، والمختار 21 بيتسجّل", () => {
   const base = { rows: tb(), items: [{ group: "asset", label: "x", amount: 1000000 }], goldPrice: 6000 };
-  assert.equal(computeZakatDetail(base).karat, 24);
+  assert.equal(computeZakatDetail(base).karat, 21);
   const z = computeZakatDetail({ ...base, goldKarat: 21 });
   assert.equal(z.karat, 21);
   assert.equal(z.nisab, 6000 * 85);
-  assert.equal(computeZakatDetail({ ...base, goldKarat: 99 }).karat, 24);   // قيمة غريبة → 24
+  assert.equal(computeZakatDetail({ ...base, goldKarat: 99 }).karat, 21);   // قيمة غريبة → 21
 });

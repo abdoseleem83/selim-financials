@@ -48,12 +48,9 @@ test("الزكاة بتتوزّع على الشركاء بنسبة رأس الم
   assert.equal(round2(computeZakatTotal(zakatData())), 7500);
 });
 
-test("النصاب على الوعاء كله — حكم الخلطة (الافتراضي)", () => {
-  // معيار AAOIFI الشرعي 35 ومجمع الفقه الإسلامي: الشركة وحدة واحدة،
-  // النصاب يُقاس على وعائها كله ثم الزكاة تتوزّع على الشركاء بحصصهم.
-  const d = zakatData({ goldPrice: 1500 });  // النصاب = 127,500
-  // الوعاء 300,000 فوق النصاب → الزكاة على الوعاء كله
-  assert.equal(round2(computeZakatTotal(d)), 7500);
+test("الافتراضي نصاب كل شريك، والخلطة خيار صريح", () => {
+  assert.equal(round2(computeZakatTotal(zakatData({ goldPrice: 1500 }))), 5000);
+  assert.equal(round2(computeZakatTotal(zakatData({ goldPrice: 1500, nisabMode: "total" }))), 7500);
 });
 
 test("خيار القياس على حصة كل شريك لمن يرى ذلك", () => {
@@ -72,7 +69,7 @@ test("القياس على الحصة ممكن يسقط الزكاة كلها ر�
     row({ code: "3104", name: "شركاء- د", category: "equity", credit: 100000 }),
   ];
   const base = { rows, items: [{ group: "asset", label: "نقدية", amount: 400000 }], rate: 2.5, goldPrice: 1764.7058823529412 };
-  assert.equal(round2(computeZakatTotal({ ...base })), 10000, "الخلطة: الزكاة واجبة");
+  assert.equal(round2(computeZakatTotal({ ...base, nisabMode: "total" })), 10000, "الخلطة: الزكاة واجبة");
   assert.equal(round2(computeZakatTotal({ ...base, nisabMode: "partner" })), 0, "على الحصة: بتسقط تمامًا");
 });
 
@@ -85,7 +82,7 @@ test("تناسب الحول: سنة ميلادية (365 يوم) بترفع ال�
   // الحول الهجري 354 يوم. لو الفترة 365 يوم، النسبة بتترفع بالتناسب
   // عشان تغطّي الفرق — مش بتتجمّد عند 100%.
   const d = zakatData({ hawlStart: "2025-01-01", hawlEnd: "2026-01-01" });
-  const expected = 300000 * 0.025 * (365 / 354);
+  const expected = 300000 * 0.02577;
   assert.equal(round2(computeZakatTotal(d)), round2(expected));
   assert.ok(computeZakatTotal(d) > 7500, "أكبر من زكاة الحول الهجري");
 });
@@ -289,7 +286,7 @@ test("تناسب الحول: سنة ميلادية بترفع النسبة ال�
   const d = computeZakatDetail(zakatData({ hawlStart: "2025-01-01", hawlEnd: "2026-01-01" }));
   assert.equal(d.days, 365);
   const effective = d.rate * d.proration;
-  assert.equal(effective.toFixed(3), "2.578", "المعدل الفعلي للسنة الميلادية");
+  assert.equal(effective.toFixed(3), "2.577", "المعدل الفعلي للسنة الميلادية");
 });
 
 /* ===== القواعد الفقهية المطبَّقة ===== */

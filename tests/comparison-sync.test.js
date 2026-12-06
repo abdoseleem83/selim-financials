@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const ui=fs.readFileSync(new URL('../app.src.jsx',import.meta.url),'utf8');
+const compare=ui.slice(ui.indexOf('function cmpKeyOf('),ui.indexOf('function CompareStatements('));
+const calc=fs.readFileSync(new URL('../src/calc.js',import.meta.url),'utf8').replace(/^export /gm,'');
+const c=vm.createContext({});vm.runInContext(calc+'\n'+compare,c);
+test('comparison month arithmetic crosses year boundary',()=>{const p=c.cmpDecode(2026*12+1-1);assert.equal(p.year,2025);assert.equal(p.month,12);});
+test('comparison names missing source months without inventing figures',()=>{const missing=c.cmpMissingMonths([{year:2026,month:1}],2026*12+1,2026*12+3);assert.equal(missing.length,2);});
+test('comparison zero baseline and increase flags remain intact',()=>{assert.equal(c.cmpDelta(10,0).isNew,true);assert.equal(c.cmpDelta(0,10).gone,true);assert.equal(c.cmpDelta(110,100).pct,10);});
+test('comparison source has same period and statement paths',()=>{assert.ok(ui.includes('function CompareStatements('));assert.ok(ui.includes('function cmpIncomeLines('));assert.ok(ui.includes('function cmpBalanceLines('));});
