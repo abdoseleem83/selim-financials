@@ -13,7 +13,7 @@
  * تخزين استجابات فايربيز في الكاش ممكن يورّي المستخدم بيانات قديمة.
  */
 
-const VERSION = "7.98";
+const VERSION = "7.99";
 const CACHE = "selim-shell-" + VERSION;
 
 const SHELL = [
@@ -44,7 +44,6 @@ self.addEventListener("install", (e) => {
     caches.open(CACHE)
       .then((c) => c.addAll(SHELL.concat(LIBS)))
       .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting())
   );
 });
 
@@ -70,7 +69,7 @@ self.addEventListener("fetch", (e) => {
   // ملفات التطبيق (بما فيها vendor/) بس. طلبات فايربيز الحية
   // (firestore.googleapis.com و identitytoolkit.googleapis.com) بتعدّي للشبكة
   // زي ما هي عن قصد — تخزينها معناه إن المستخدم يشوف بيانات قديمة.
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
 
   e.respondWith(
     fetch(req)
@@ -81,9 +80,16 @@ self.addEventListener("fetch", (e) => {
         }
         return res;
       })
-      .catch(() =>
-        caches.match(req).then((hit) => hit || caches.match("./index.html"))
-      )
+      .catch(async () => {
+        const cache = await caches.open(CACHE);
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        if (req.mode === "navigate") {
+          const shell = await cache.match("./index.html");
+          if (shell) return shell;
+        }
+        return Response.error();
+      })
   );
 });
 
