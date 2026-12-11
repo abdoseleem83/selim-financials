@@ -80,7 +80,7 @@ const db = firebase.firestore();
 (function(){
  if(window.__xmas451)return; window.__xmas451=true;
  var CONFIG={key:'selim_xmas_2026',homeSel:'.v12clist',headerSel:'.v12hdr',hostSel:'.v12wrap',flakes:30,santaLeft:14,santaBottomGap:10,allScreens:true,until:'2027-01-03T00:00:00'};
- var SANTA='<svg class="xm-santa" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="52" rx="21" ry="11" fill="#000" opacity=".18"/><path d="M12 34c0 12 9 21 20 21s20-9 20-21c0-4-9-7-20-7S12 30 12 34z" fill="#F7FAFF"/><ellipse cx="32" cy="33" rx="14" ry="12.5" fill="#F3C9A8"/><circle cx="26.5" cy="33" r="1.9" fill="#2A2A2E"/><circle cx="37.5" cy="33" r="1.9" fill="#2A2A2E"/><circle cx="32" cy="38.5" r="3.1" fill="#E07A66"/><ellipse cx="24" cy="39" rx="3" ry="2" fill="#E8A08C" opacity=".55"/><ellipse cx="40" cy="39" rx="3" ry="2" fill="#E8A08C" opacity=".55"/><path d="M14 24c1-11 13-17 24-14 5 1.4 8 4.6 7 6.6-.6 1.2-3 1.4-6 1.6-9 .7-18 2.4-25 5.8z" fill="#D62828"/><rect x="11.5" y="20" width="30" height="8.5" rx="4.25" fill="#FFFFFF"/><circle cx="47" cy="13" r="6.2" fill="#FFFFFF"/><circle cx="45.6" cy="11.6" r="1.6" fill="#EDF1F7"/><path d="M27 44c1.6 1.4 3.2 2 5 2s3.4-.6 5-2" fill="none" stroke="#E7EDF5" stroke-width="1.6" stroke-linecap="round"/></svg>';
+ var SANTA='<svg class="xm-santa" viewBox="0 0 96 132" aria-hidden="true"><defs><linearGradient id="xmRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F35D55"/><stop offset=".52" stop-color="#D62828"/><stop offset="1" stop-color="#A81B1B"/></linearGradient><linearGradient id="xmWhite" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D7E0EC"/></linearGradient><linearGradient id="xmSkin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F9D6B8"/><stop offset="1" stop-color="#E8B592"/></linearGradient><radialGradient id="xmGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FF6B5E" stop-opacity=".3"/><stop offset=".72" stop-color="#FF6B5E" stop-opacity=".05"/><stop offset="1" stop-color="#FF6B5E" stop-opacity="0"/></radialGradient></defs><ellipse cx="48" cy="66" rx="47" ry="63" fill="url(#xmGlow)"/><ellipse cx="48" cy="125" rx="23" ry="4.2" fill="#000" opacity=".26"/><!-- legs + boots --><rect x="33" y="92" width="11" height="22" rx="5" fill="#B71F1F"/><rect x="52" y="92" width="11" height="22" rx="5" fill="#B71F1F"/><rect x="29" y="108" width="17" height="15" rx="5.5" fill="#1D1D22"/><rect x="50" y="108" width="17" height="15" rx="5.5" fill="#1D1D22"/><rect x="29" y="108" width="17" height="4.6" rx="2.3" fill="#31313A"/><rect x="50" y="108" width="17" height="4.6" rx="2.3" fill="#31313A"/><!-- coat --><path d="M48 50c-12.6 0-21.4 4.8-21.4 11.6l-3.8 34c0 4.8 10.6 7.8 25.2 7.8s25.2-3 25.2-7.8l-3.8-34C69.4 54.8 60.6 50 48 50z" fill="url(#xmRed)"/><!-- arms --><path d="M35 58 L20 38" stroke="url(#xmRed)" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M61 58 L71 84" stroke="url(#xmRed)" stroke-width="13" stroke-linecap="round" fill="none"/><circle cx="20" cy="38" r="6.8" fill="url(#xmWhite)"/><circle cx="71" cy="85.5" r="6.4" fill="url(#xmWhite)"/><circle cx="14.6" cy="31.4" r="6.1" fill="url(#xmRed)"/><!-- belt --><rect x="25" y="78" width="46" height="11" rx="2" fill="#24242A"/><rect x="42" y="76.4" width="13" height="14.2" rx="2.6" fill="#3A2E0E" stroke="#FFD166" stroke-width="2.4"/><!-- hem trim --><path d="M23 96h50l.6 7.4c0 4.6-10.6 7.4-25.6 7.4S22.4 108 22.4 103.4z" fill="url(#xmWhite)"/><!-- gift --><rect x="56.5" y="91.5" width="19" height="16" rx="3" fill="#2F9E5B"/><rect x="64.4" y="91.5" width="3.2" height="16" fill="#FFD166"/><rect x="56.5" y="96.4" width="19" height="3.2" fill="#FFD166"/><path d="M65.5 91.5c-3.2-4.2-8-3.2-8-.6 0 2.4 4.3 2.4 8 .6zm1.4 0c3.2-4.2 8-3.2 8-.6 0 2.4-4.3 2.4-8 .6z" fill="#FFD166"/><!-- head --><circle cx="48" cy="34" r="13.6" fill="url(#xmSkin)"/><!-- beard --><path d="M48 40c-9.8 0-16.4 3.2-16.4 8.4 0 6.4 7.2 12.6 16.4 12.6s16.4-6.2 16.4-12.6c0-5.2-6.6-8.4-16.4-8.4z" fill="url(#xmWhite)"/><!-- moustache --><ellipse cx="42.8" cy="37.8" rx="5.4" ry="3.1" fill="#FFFFFF"/><ellipse cx="53.2" cy="37.8" rx="5.4" ry="3.1" fill="#FFFFFF"/><path d="M45.6 41.6c1.4 1.2 3.4 1.2 4.8 0" fill="none" stroke="#C97A66" stroke-width="1.1" stroke-linecap="round" opacity=".85"/><!-- nose + eyes + cheeks --><ellipse cx="48" cy="34.2" rx="3.7" ry="3.3" fill="#E68A76"/><circle cx="43.3" cy="30.2" r="1.75" fill="#2A2A2E"/><circle cx="52.7" cy="30.2" r="1.75" fill="#2A2A2E"/><ellipse cx="39.4" cy="35.4" rx="2.8" ry="1.9" fill="#E8A08C" opacity=".45"/><ellipse cx="56.6" cy="35.4" rx="2.8" ry="1.9" fill="#E8A08C" opacity=".45"/><!-- hat --><path d="M29.4 25.6c2-12.4 15.2-19.8 27-16.6 6 1.8 9.8 5.2 10 7.9.2 2.2-2.4 3.4-5.6 3.4-11.4.2-22.2 2.1-31.4 5.3z" fill="url(#xmRed)"/><rect x="27.8" y="21.8" width="39.4" height="9.2" rx="4.6" fill="url(#xmWhite)"/><circle cx="64.6" cy="9.6" r="5.9" fill="url(#xmWhite)"/></svg>';
  var TREE='<svg class="xm-tree" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l4.6 6.2h-2.7l4 5.4h-3l3.6 4.9H5.5L9.1 13.6h-3l4-5.4H7.4z" fill="#2F9E5B"/><rect x="10.6" y="18.2" width="2.8" height="3.4" rx="1" fill="#8A5A2B"/><circle cx="12" cy="2.4" r="1.5" fill="#FFD166"/></svg>';
  var ls=window.localStorage;
  function expired(){ var u=CONFIG.until; if(!u)return false; var t=new Date(u).getTime(); return isFinite(t)&&Date.now()>=t; }
@@ -152,15 +152,25 @@ const db = firebase.firestore();
   var sn=document.querySelector('.xm-santa');
   if(!sn){ var wrap=document.createElement('div'); wrap.innerHTML=SANTA; sn=wrap.firstChild; }
   if(sn){
-   if(home){
+   var anchor_=home?home.querySelector('.v12cc'):null;
+   if(anchor_){
+    /* بابا نويل واقف على حد أول كارت شركة، والمسافة فوقه بتتفتح من الـCSS (html:not(.xm-off) .v12clist). */
     if(sn.parentElement!==home) home.appendChild(sn);
     if(getComputedStyle(home).position==='static') home.style.position='relative';
-    var ct=home.querySelector('.hm4'), hr=home.getBoundingClientRect();
-    var cx=ct?ct.getBoundingClientRect():null;
+    var hr=home.getBoundingClientRect(), ar=anchor_.getBoundingClientRect();
+    var band_=Math.round(ar.top-hr.top);
+    var H_=Math.max(70,Math.min(104,band_-46));
     sn.style.position='absolute';
     sn.style.bottom='auto';
-    sn.style.left=(cx?Math.round(cx.left-hr.left+4):23)+'px';
-    sn.style.top=(cx?Math.round(cx.bottom-hr.top+14):96)+'px';
+    sn.style.height=H_+'px'; sn.style.width=Math.round(H_*96/132)+'px';
+    sn.style.left=Math.round(ar.left-hr.left+6)+'px';
+    sn.style.top=Math.round(ar.top-hr.top-(H_-6))+'px';
+   }else if(home){
+    if(sn.parentElement!==home) home.appendChild(sn);
+    if(getComputedStyle(home).position==='static') home.style.position='relative';
+    sn.style.position='absolute'; sn.style.bottom='auto';
+    sn.style.width='54px'; sn.style.height='74px';
+    sn.style.left='18px'; sn.style.top='18px';
    }else{
     if(sn.parentElement!==document.body) document.body.appendChild(sn);
     var nav=document.querySelector('nav.tabs'), nb=nav?nav.getBoundingClientRect():null;
@@ -192,7 +202,7 @@ html.xm-off .xm-garland{display:none!important}
 .xm-garland .xm-wire{position:absolute;inset:0;width:100%;height:22px;display:block}
 .xm-garland i{position:absolute;width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);display:block;animation:xm-bulb 3.4s ease-in-out infinite alternate}
 @keyframes xm-bulb{from{opacity:.7}to{opacity:1}}
-.xm-santa{position:fixed;width:54px;height:54px;left:14px;bottom:96px;pointer-events:none;z-index:5;filter:drop-shadow(0 6px 10px rgba(0,0,0,.28))}
+.xm-santa{position:absolute;width:70px;height:96px;left:34px;top:0;pointer-events:none;z-index:5;filter:drop-shadow(0 10px 14px rgba(0,0,0,.3))}
 html.xm-off .xm-santa{display:none!important}
 .xm-set{position:relative;margin:14px 0 4px;background:var(--v5-card,#222226);border-radius:26px;padding:16px 18px;box-shadow:0 10px 26px -22px rgba(0,0,0,.7);overflow:hidden}
 .xm-set:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#D62828,#FFD166,#2F9E5B,#D62828)}
@@ -217,7 +227,8 @@ html[data-theme="light"] .xm-row-t span{color:#6B6B72}
 </style>
 <!-- ===== تخصيص أجواء الكريسماس لتطبيق سليم (ألوان فاتحة + مكان بابا نويل) ===== -->
 <style id="xmas-selim">
-.xm-santa{position:fixed!important;left:auto!important;right:12px!important;top:auto!important;bottom:74px!important;width:48px;height:48px;z-index:4}
+html:not(.xm-off) .v12clist{padding-top:96px}
+html:not(.xm-off) .v12clist{position:relative}
 .xm-garland{margin:-6px 0 4px;height:20px}
 .xm-set{background:#fff;border:1px solid #E9E5DA;box-shadow:0 1px 0 #E9E5DA}
 .xm-set-h{color:#6B6B72}
