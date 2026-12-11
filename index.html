@@ -46,7 +46,7 @@ const auth = firebase.auth();
 const db = firebase.firestore();
 </script>
 
-<script src="app.js?v=8.7"></script>
+<script src="app.js?v=8.8"></script>
 <script>
   // تسجيل الـ Service Worker — التطبيق يفتح من غير إنترنت بعد أول زيارة
   if ("serviceWorker" in navigator) {
@@ -55,6 +55,175 @@ const db = firebase.firestore();
     });
   }
 </script>
+<!-- ============================================================
+  أجواء الكريسماس — وحدة واحدة قابلة للنقل (v453)
+  الصق محتوى الملف كامل جوه <body> في أي تطبيق من نفس العائلة.
+
+  الإعدادات (دوّر على var CONFIG):
+     key            : مفتاح الحفظ في localStorage — لازم يبقى مختلف لكل تطبيق
+     homeSel        : سيلكتور الشاشة الرئيسية (كارت «الإعدادات» بيظهر فيها بس، وبابا نويل يقف فيها تحت زرار السلة)
+     headerSel      : سيلكتور الهيدر
+     hostSel        : الحاوية اللي بيتحط فيها الجارلاند وكارت الإعدادات (الجارلاند أول عنصر)
+     flakes         : عدد الندف
+     allScreens     : true = الثلج وبابا نويل في كل الشاشات (بره الرئيسية بابا نويل يقف فوق شريط التنقل السفلي)
+     until          : تاريخ الانتهاء — بعد التاريخ ده كل حاجة تختفي لوحدها (مثال: '2027-01-03T00:00:00')
+     santaLeft / santaBottomGap : مكان بابا نويل بره الرئيسية
+  API: window.XMAS.isOn() / set(true|false) / expired() / refresh() / cfg
+  كلاس الإطفاء: html.xm-off
+  كل الطبقات pointer-events:none — مش بتعطل أي زرار أو خانة كتابة أو سكرول.
+  عرض بس: مفيش أي لمس للحسابات أو الأسعار أو السلة أو الإرسال أو الـPDF.
+============================================================ -->
+<script id="xmas451">
+/* ===== أجواء الكريسماس — وحدة واحدة قابلة للنقل =====
+   نقلها لتطبيق تاني: غيّر CONFIG بس (مفتاح الحفظ / سيلكتور الرئيسية / الهيدر / مكان كارت الإعدادات).
+   عرض بس: مفيش أي لمس للحسابات أو الأسعار أو السلة أو الإرسال أو الـPDF. */
+(function(){
+ if(window.__xmas451)return; window.__xmas451=true;
+ var CONFIG={key:'selim_xmas_2026',homeSel:'.v12clist',headerSel:'.v12hdr',hostSel:'.v12wrap',flakes:30,santaLeft:14,santaBottomGap:10,allScreens:true,until:'2027-01-03T00:00:00'};
+ var SANTA='<svg class="xm-santa" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="52" rx="21" ry="11" fill="#000" opacity=".18"/><path d="M12 34c0 12 9 21 20 21s20-9 20-21c0-4-9-7-20-7S12 30 12 34z" fill="#F7FAFF"/><ellipse cx="32" cy="33" rx="14" ry="12.5" fill="#F3C9A8"/><circle cx="26.5" cy="33" r="1.9" fill="#2A2A2E"/><circle cx="37.5" cy="33" r="1.9" fill="#2A2A2E"/><circle cx="32" cy="38.5" r="3.1" fill="#E07A66"/><ellipse cx="24" cy="39" rx="3" ry="2" fill="#E8A08C" opacity=".55"/><ellipse cx="40" cy="39" rx="3" ry="2" fill="#E8A08C" opacity=".55"/><path d="M14 24c1-11 13-17 24-14 5 1.4 8 4.6 7 6.6-.6 1.2-3 1.4-6 1.6-9 .7-18 2.4-25 5.8z" fill="#D62828"/><rect x="11.5" y="20" width="30" height="8.5" rx="4.25" fill="#FFFFFF"/><circle cx="47" cy="13" r="6.2" fill="#FFFFFF"/><circle cx="45.6" cy="11.6" r="1.6" fill="#EDF1F7"/><path d="M27 44c1.6 1.4 3.2 2 5 2s3.4-.6 5-2" fill="none" stroke="#E7EDF5" stroke-width="1.6" stroke-linecap="round"/></svg>';
+ var TREE='<svg class="xm-tree" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l4.6 6.2h-2.7l4 5.4h-3l3.6 4.9H5.5L9.1 13.6h-3l4-5.4H7.4z" fill="#2F9E5B"/><rect x="10.6" y="18.2" width="2.8" height="3.4" rx="1" fill="#8A5A2B"/><circle cx="12" cy="2.4" r="1.5" fill="#FFD166"/></svg>';
+ var ls=window.localStorage;
+ function expired(){ var u=CONFIG.until; if(!u)return false; var t=new Date(u).getTime(); return isFinite(t)&&Date.now()>=t; }
+ function isOn(){ if(expired())return false; try{ var v=ls.getItem(CONFIG.key); return v===null?true:v==='1'; }catch(e){ return true; } }
+ function save(v){ try{ ls.setItem(CONFIG.key, v?'1':'0'); }catch(e){} }
+
+ var snow=document.createElement('div');
+ snow.className='xm-snow'; snow.setAttribute('aria-hidden','true');
+ var parts='';
+ for(var i=0;i<CONFIG.flakes;i++){
+  var r=Math.random();
+  var size = r<0.36 ? (2.4+Math.random()*1.8) : r<0.78 ? (4.4+Math.random()*2.4) : (7.5+Math.random()*2.5);
+  var left=(Math.random()*100).toFixed(1);
+  var dur=(7.5+Math.random()*10.5).toFixed(1);
+  var del=(Math.random()*18).toFixed(1);
+  var dx=Math.round((Math.random()*2-1)*70);
+  var op=(0.6+Math.random()*0.4).toFixed(2);
+  var cls=size>7.5?' class="big"':'';
+  parts+='<i'+cls+' style="left:'+left+'%;width:'+size.toFixed(1)+'px;height:'+size.toFixed(1)+'px;animation-duration:'+dur+'s;animation-delay:-'+del+'s;opacity:'+op+';--dx:'+dx+'px"></i>';
+ }
+ snow.innerHTML=parts;
+ document.body.appendChild(snow);
+
+ var garland=document.createElement('div');
+ garland.className='xm-garland'; garland.setAttribute('aria-hidden','true');
+ (function(){
+  var wire='<svg class="xm-wire" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0,2 Q50,19 100,2" fill="none" stroke="rgba(28,86,48,.9)" stroke-width="1.1" vector-effect="non-scaling-stroke"/></svg>';
+  var cols=['#FF4D4D','#FFD166','#6FD08C','#5AB0FF'];
+  var bulbs='';
+  for(var k=0;k<9;k++){
+   var t=(k+0.5)/9, y=2+17*Math.sin(Math.PI*t), c=cols[k%4];
+   bulbs+='<i style="left:'+(t*100).toFixed(2)+'%;top:'+y.toFixed(1)+'px;background:'+c+';box-shadow:0 0 8px '+c+',0 0 2px #fff;animation-delay:-'+(k*0.37).toFixed(2)+'s"></i>';
+  }
+  garland.innerHTML=wire+bulbs;
+ })();
+
+ function mountGarland(){
+  var host=document.querySelector(CONFIG.hostSel);
+  if(!host)return;
+  if(garland.parentElement!==host) host.insertBefore(garland, host.firstChild);
+ }
+ function makeCard(){
+  var el=document.getElementById('xm-settings');
+  if(el)return el;
+  el=document.createElement('section');
+  el.id='xm-settings'; el.className='xm-set';
+  el.innerHTML='<div class="xm-set-h">'+TREE+'<span>الإعدادات</span></div>'
+   +'<div class="xm-row"><div class="xm-row-t"><b>أجواء الكريسماس</b><span>ثلج وبابا نويل وزينة في الرئيسية — تقدر تقفلها في أي وقت</span></div>'
+   +'<button type="button" class="xm-sw" role="switch" aria-checked="false" aria-label="أجواء الكريسماس"><i></i></button></div>';
+  el.querySelector('.xm-sw').addEventListener('click',function(){ save(!isOn()); paint(); });
+  return el;
+ }
+ function paint(){
+  document.documentElement.classList.toggle('xm-off',!isOn());
+  sync();
+ }
+ var raf=0;
+ function sync(){
+  raf=0;
+  var on=isOn();
+  document.documentElement.classList.toggle('xm-off',!on);
+  mountGarland();
+  var home=document.querySelector(CONFIG.homeSel);
+  snow.classList.toggle('show', !!on && (CONFIG.allScreens || !!home));
+  var host=document.querySelector(CONFIG.hostSel);
+  var card=document.getElementById('xm-settings');
+  if(home&&host&&!expired()){ if(!card){ host.appendChild(makeCard()); } else if(card.parentElement!==host){ host.appendChild(card); } }
+  else if(card&&card.parentElement){ card.parentElement.removeChild(card); }
+  var sn=document.querySelector('.xm-santa');
+  if(!sn){ var wrap=document.createElement('div'); wrap.innerHTML=SANTA; sn=wrap.firstChild; }
+  if(sn){
+   if(home){
+    if(sn.parentElement!==home) home.appendChild(sn);
+    if(getComputedStyle(home).position==='static') home.style.position='relative';
+    var ct=home.querySelector('.hm4'), hr=home.getBoundingClientRect();
+    var cx=ct?ct.getBoundingClientRect():null;
+    sn.style.position='absolute';
+    sn.style.bottom='auto';
+    sn.style.left=(cx?Math.round(cx.left-hr.left+4):23)+'px';
+    sn.style.top=(cx?Math.round(cx.bottom-hr.top+14):96)+'px';
+   }else{
+    if(sn.parentElement!==document.body) document.body.appendChild(sn);
+    var nav=document.querySelector('nav.tabs'), nb=nav?nav.getBoundingClientRect():null;
+    var bottom=(nb&&nb.height)?Math.round(window.innerHeight-nb.top)+(CONFIG.santaBottomGap||10):96;
+    sn.style.position='fixed'; sn.style.top='auto';
+    sn.style.left=(CONFIG.santaLeft||14)+'px'; sn.style.bottom=bottom+'px';
+   }
+  }
+  var sw=document.querySelector('#xm-settings .xm-sw');
+  if(sw){ if(sw.classList.contains('on')!==on){ sw.classList.toggle('on',on); sw.setAttribute('aria-checked',on?'true':'false'); } }
+ }
+ function queue(){ if(!raf) raf=requestAnimationFrame(sync); }
+ new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
+ window.addEventListener('resize',queue);
+ window.XMAS={isOn:isOn,set:function(v){ save(!!v); paint(); },refresh:function(){ sync(); },expired:expired,cfg:CONFIG};
+ sync();
+})();
+</script>
+<style id="xmas451">
+.xm-snow{position:fixed;inset:0;pointer-events:none;user-select:none;z-index:1;overflow:hidden;contain:strict;display:none}
+.xm-snow.show{display:block}
+html.xm-off .xm-snow{display:none!important}
+.xm-snow i{pointer-events:none;position:absolute;top:-12vh;display:block;border-radius:50%;background:#fff;box-shadow:0 0 5px rgba(255,255,255,.85),0 0 2px #fff;animation-name:xm-fall;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform}
+.xm-snow i.big{filter:blur(.25px)}
+html[data-theme="light"] .xm-snow i{background:linear-gradient(#fff,#E6F1FE);box-shadow:0 0 0 .6px rgba(118,150,190,.6),0 1px 4px rgba(96,130,175,.55)}
+@keyframes xm-fall{0%{transform:translate3d(0,-12vh,0)}100%{transform:translate3d(var(--dx,0px),112vh,0)}}
+.xm-garland{position:relative;left:auto;right:auto;bottom:auto;width:100%;height:22px;margin:-18px 0 2px;pointer-events:none;user-select:none;z-index:2;display:block}
+html.xm-off .xm-garland{display:none!important}
+.xm-garland .xm-wire{position:absolute;inset:0;width:100%;height:22px;display:block}
+.xm-garland i{position:absolute;width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);display:block;animation:xm-bulb 3.4s ease-in-out infinite alternate}
+@keyframes xm-bulb{from{opacity:.7}to{opacity:1}}
+.xm-santa{position:fixed;width:54px;height:54px;left:14px;bottom:96px;pointer-events:none;z-index:5;filter:drop-shadow(0 6px 10px rgba(0,0,0,.28))}
+html.xm-off .xm-santa{display:none!important}
+.xm-set{position:relative;margin:14px 0 4px;background:var(--v5-card,#222226);border-radius:26px;padding:16px 18px;box-shadow:0 10px 26px -22px rgba(0,0,0,.7);overflow:hidden}
+.xm-set:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#D62828,#FFD166,#2F9E5B,#D62828)}
+html.xm-off .xm-set:before{opacity:.35}
+.xm-set-h{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800;color:var(--v5-mut,#A9A9B0);margin:2px 0 10px}
+.xm-set-h .xm-tree{width:18px;height:18px;flex:0 0 auto}
+.xm-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.xm-row-t{display:flex;flex-direction:column;gap:4px;text-align:right}
+.xm-row-t b{font-size:15px;font-weight:800;color:var(--v5-ink,#F4F4F1)}
+.xm-row-t span{font-size:12px;color:var(--v5-mut,#A9A9B0);line-height:1.5}
+.xm-sw{flex:0 0 auto;width:56px;height:32px;border-radius:999px;border:0;background:#8E8E98;position:relative;cursor:pointer;transition:background .18s;padding:0;direction:ltr}
+.xm-sw i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .18s;display:block;right:auto}
+.xm-sw.on{background:#D62828}
+.xm-sw.on i{transform:translateX(24px)}
+html[data-theme="light"] .xm-sw{background:#D8D4CA}
+html[data-theme="light"] .xm-sw.on{background:#D62828}
+html[data-theme="light"] .xm-sw i{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+html[data-theme="light"] .xm-set{background:#fff;box-shadow:0 1px 0 #E9E5DA}
+html[data-theme="light"] .xm-row-t b{color:#141416}
+html[data-theme="light"] .xm-row-t span{color:#6B6B72}
+@media (prefers-reduced-motion:reduce){.xm-snow{display:none!important}.xm-garland i{animation:none}}
+</style>
+<!-- ===== تخصيص أجواء الكريسماس لتطبيق سليم (ألوان فاتحة + مكان بابا نويل) ===== -->
+<style id="xmas-selim">
+.xm-santa{position:fixed!important;left:auto!important;right:12px!important;top:auto!important;bottom:74px!important;width:48px;height:48px;z-index:4}
+.xm-garland{margin:-6px 0 4px;height:20px}
+.xm-set{background:#fff;border:1px solid #E9E5DA;box-shadow:0 1px 0 #E9E5DA}
+.xm-set-h{color:#6B6B72}
+.xm-row-t b{color:#141416}
+.xm-row-t span{color:#6B6B72}
+</style>
 </body>
 </html>
 
