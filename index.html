@@ -172,11 +172,14 @@ const db = firebase.firestore();
     sn.style.width='54px'; sn.style.height='74px';
     sn.style.left='18px'; sn.style.top='18px';
    }else{
-    if(sn.parentElement!==document.body) document.body.appendChild(sn);
-    var nav=document.querySelector('nav.tabs'), nb=nav?nav.getBoundingClientRect():null;
-    var bottom=(nb&&nb.height)?Math.round(window.innerHeight-nb.top)+(CONFIG.santaBottomGap||10):96;
-    sn.style.position='fixed'; sn.style.top='auto';
-    sn.style.left=(CONFIG.santaLeft||14)+'px'; sn.style.bottom=bottom+'px';
+    /* بره الرئيسية: بابا نويل آخر المحتوى نفسه (مش ثابت فوق الشاشة) عشان مايغطّيش أي كارت أو زرار. */
+    var endHost_=document.querySelector(CONFIG.hostSel)||document.body;
+    if(sn.parentElement!==endHost_) endHost_.appendChild(sn);
+    sn.style.position='relative'; sn.style.top='auto'; sn.style.bottom='auto';
+    sn.style.left='auto'; sn.style.right='auto';
+    sn.style.display='block';
+    sn.style.width='54px'; sn.style.height='74px';
+    sn.style.margin='12px auto 30px 12px';
    }
   }
   var sw=document.querySelector('#xm-settings .xm-sw');
