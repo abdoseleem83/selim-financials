@@ -1,12 +1,37 @@
+// الملفات المبنية (app.js) لازم تكون ناتج المصدر بالظبط، وأرقام النسخة في
+// index.html وsw.js لازم تساوي APP_VERSION في المصدر.
+// ملاحظة مهمة: index.html مش ملف مولَّد — البناء بيعمل replace لرقم نسخة
+// استدعاء app.js بس. اللي في index.html بالإيد (زينة الكريسماس مثلًا) مابيتمسحش،
+// فمينفعش نقفل عليه hash ثابت: أي تعديل يدوي كان هيوقّع الاختبار من غير سبب.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import crypto from 'node:crypto';
+import {mkdtempSync, cpSync, readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-test('source rebuilds exact running 8.7 shell and runtime twice',()=>{
- const expected={'app.js':'a39b641730778cad4620c6b96feaf7d8a073618d41c7f37cc9109bdfc051c0e1','index.html':'1707980458f12d3e5c5af38b68e5e850eb0c76c6edf18a903b0ac1994037fa4e','sw.js':'aefccda50f62cf9b30aacfa59ce1a42683aa8570d466e17aae328f06fcd44331'};
- for(let n=0;n<2;n++){
-  execFileSync(process.execPath,['build.mjs'],{cwd:new URL('..',import.meta.url)});
-  for(const [file,hash] of Object.entries(expected))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(new URL('../'+file,import.meta.url))).digest('hex'),hash,file);
- }
+
+const at = f => new URL('../' + f, import.meta.url);
+const read = f => readFileSync(at(f), 'utf8');
+
+test('المصدر بيبني app.js نفسه، وأرقام النسخة متطابقة', () => {
+  const src = read('app.src.jsx');
+  const version = /const APP_VERSION = "([^"]+)"/.exec(src)?.[1];
+  assert.ok(version, 'APP_VERSION مش موجود في app.src.jsx');
+
+  // البناء في نسخة مؤقتة — الاختبار ما يلمسش شجرة العمل
+  const dir = mkdtempSync(join(tmpdir(), 'selim-build-'));
+  for (const f of ['build.mjs', 'app.src.jsx', 'src', 'index.html', 'sw.js']) {
+    cpSync(at(f), join(dir, f), {recursive: true});
+  }
+  execFileSync(process.execPath, ['build.mjs'], {cwd: dir});
+
+  const built = readFileSync(join(dir, 'app.js'), 'utf8');
+  assert.equal(read('app.js'), built, 'app.js مش مطابق لناتج البناء — شغّل npm run build واعمل commit');
+  assert.equal(/const APP_VERSION = "([^"]+)"/.exec(built)?.[1], version);
+
+  const htmlVersion = /app\.js\?v=([^"]*)/.exec(read('index.html'))?.[1];
+  assert.equal(htmlVersion, version, 'index.html بيستدعي app.js برقم نسخة مختلف عن المصدر');
+
+  const swVersion = /const VERSION = "([^"]*)"/.exec(read('sw.js'))?.[1];
+  assert.equal(swVersion, version, 'sw.js VERSION مختلف عن نسخة المصدر');
 });
