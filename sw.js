@@ -13,16 +13,16 @@
  * تخزين استجابات فايربيز في الكاش ممكن يورّي المستخدم بيانات قديمة.
  */
 
-const VERSION = "8.8";
+const VERSION = "8.9";
 const CACHE = "selim-shell-" + VERSION;
 
 const SHELL = [
   "./",
   "./index.html",
   "./app.js",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png",
+  "./manifest.json?v=20261212",
+  "./icon-192.png?v=20261212",
+  "./icon-512.png?v=20261212",
 ];
 
 // المكتبات مستضافة محليًا في vendor/ — بتتخزّن من أول زيارة زي باقي القشرة.
