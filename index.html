@@ -86,7 +86,77 @@ try {
   }catch(e){}
 })();
 </script>
-<script src="app.js?v=8.15"></script>
+<script>
+/* 8.16: تنزيل نسخة JSON كاملة من بيانات فايربيز — قراءة بس.
+   مفيش أي استرجاع بيكتب فوق السيرفر في التطبيق ده. الاسترجاع الوحيد هو مسودة الجهاز. */
+(function () {
+  function stamp() {
+    var d = new Date(), p = function (x) { return String(x).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes());
+  }
+  function obj(doc) { return Object.assign({ _id: doc.id }, doc.data()); }
+  async function dump(colRef) {
+    var snap = await colRef.get(), out = [];
+    snap.forEach(function (d) { out.push(obj(d)); });
+    return out;
+  }
+  async function exportAll() {
+    var btn = document.getElementById("jsonExport816");
+    if (btn) { btn.disabled = true; btn.textContent = "بيجهّز النسخة…"; }
+    try {
+      var out = { app: "selim-financials", at: new Date().toISOString(), readOnly: true, data: {} };
+      out.data.settings = await dump(db.collection("settings"));
+      var companies = [];
+      var cSnap = await db.collection("companies").get();
+      for (const cDoc of cSnap.docs) {
+        var c = obj(cDoc);
+        c.periods = await dump(cDoc.ref.collection("periods"));
+        var archSnap = await cDoc.ref.collection("archives").get();
+        var archs = [];
+        for (const aDoc of archSnap.docs) {
+          var a = obj(aDoc);
+          a.periods = await dump(aDoc.ref.collection("periods"));
+          archs.push(a);
+        }
+        c.archives = archs;
+        companies.push(c);
+      }
+      out.data.companies = companies;
+      var url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+      var a2 = document.createElement("a");
+      a2.href = url;
+      a2.download = "selim-financials-" + stamp() + ".json";
+      document.body.appendChild(a2); a2.click(); a2.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    } catch (e) {
+      try { alert("تعذّر تجهيز النسخة: " + (e && e.message ? e.message : e)); } catch (_) {}
+    }
+    if (btn) { btn.disabled = false; btn.textContent = "نزّل نسخة JSON من بياناتك"; }
+  }
+  window.selimExportJSON816 = exportAll;
+  // الزرار بيظهر بس بعد تسجيل الدخول
+  function ensureBtn() {
+    try {
+      var signedIn = !!(window.firebase && firebase.auth().currentUser);
+      var el = document.getElementById("jsonExport816");
+      if (!signedIn) { if (el) el.style.display = "none"; return; }
+      if (!el) {
+        el = document.createElement("button");
+        el.id = "jsonExport816";
+        el.type = "button";
+        el.textContent = "نزّل نسخة JSON من بياناتك";
+        el.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9000;font-size:11px;padding:6px 9px;border-radius:9px;border:1px solid rgba(12,60,107,.35);background:rgba(255,255,255,.92);color:#0C3C6B;cursor:pointer";
+        el.onclick = exportAll;
+        document.body.appendChild(el);
+      }
+      el.style.display = "block";
+    } catch (e) {}
+  }
+  setTimeout(ensureBtn, 3000);
+  setInterval(ensureBtn, 5000);
+})();
+</script>
+<script src="app.js?v=8.16"></script>
 <script>
 /* 8.14: حفظ المسودة فورًا لما التطبيق يروح للخلفية أو يتقفل */
 (function(){
