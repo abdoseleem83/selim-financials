@@ -25,7 +25,7 @@
 <script src="vendor/firebase-firestore-compat.js"></script>
 
 <style>
-  html, body { margin: 0; padding: 0; overflow-x: hidden; max-width: 100%; }
+  html, body { margin: 0; padding: 0; overflow-x: hidden; max-width: 100%; overscroll-behavior-y: none; }
   #root { min-height: 100vh; overflow-x: hidden; max-width: 100%; }
 </style>
 </head>
@@ -70,7 +70,18 @@ const db = firebase.firestore();
   }catch(e){}
 })();
 </script>
-<script src="app.js?v=8.13"></script>
+<script src="app.js?v=8.14"></script>
+<script>
+/* 8.14: حفظ المسودة فورًا لما التطبيق يروح للخلفية أو يتقفل */
+(function(){
+  function flush(){
+    try{ if(window.__selimFlushDraft814) window.__selimFlushDraft814(); }catch(e){}
+  }
+  window.addEventListener("pagehide", flush);
+  window.addEventListener("freeze", flush);
+  document.addEventListener("visibilitychange", function(){ if(document.hidden) flush(); });
+})();
+</script>
 <script>
   // تسجيل الـ Service Worker — التطبيق يفتح من غير إنترنت بعد أول زيارة
   if ("serviceWorker" in navigator) {

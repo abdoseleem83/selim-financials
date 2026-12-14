@@ -2587,7 +2587,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.13";
+const APP_VERSION = "8.14";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -16803,6 +16803,12 @@ function MainApp({
       openingInv: draftOpeningInv, cumulative: draftCumulative, at: Date.now()
     });
     const t = setTimeout(() => { try { selimIdbPut("selim_draft", bundle).catch(() => {}); } catch (e) {} }, 800);
+    // 8.14: نفس الحفظ بيتنادى فورًا لما التطبيق يروح للخلفية أو يتقفل
+    try {
+      window.__selimFlushDraft814 = function () {
+        try { return selimIdbPut("selim_draft", bundle).catch(function () {}); } catch (e) {}
+      };
+    } catch (e) {}
     return () => clearTimeout(t);
   }, [draftParsed, draftClassMap, draftRows, draftPeriodId, draftIsNew, draftYear, draftMonth, draftOpeningInv, draftCumulative]);
 
