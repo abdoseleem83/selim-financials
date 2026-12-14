@@ -2587,7 +2587,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.14";
+const APP_VERSION = "8.15";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.

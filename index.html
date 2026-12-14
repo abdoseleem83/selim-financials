@@ -44,6 +44,22 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
+
+/* 8.15: تشغيل التخزين الأوفلاين لفايربيز.
+   أي حفظ في شبكة ضعيفة بيتخزن على الجهاز وبيترفع لوحده لما النت يرجع،
+   وفايربيز بيتعامل بمعرّفات فمفيش احتمال تكرار.
+   لو أكتر من تاب مفتوح، فايربيز بيرفض التخزين في التابات التانية — ساعتها التطبيق
+   بيكمّل عادي على الشبكة، وبنحاول تاني في التاب الأساسي (synchronizeTabs). */
+try {
+  db.enablePersistence({ synchronizeTabs: true }).catch(function (err) {
+    try { console.warn("offline persistence not enabled:", err && err.code); } catch (e) {}
+    if (err && err.code === "failed-precondition") {
+      // تاب تاني ماسك التخزين — التطبيق شغال عادي، والحفظ بيتم على الشبكة
+    } else if (err && err.code === "unimplemented") {
+      // المتصفح مش بيدعمه — مفيش حاجة تتعمل
+    }
+  });
+} catch (e) {}
 </script>
 
 <script>
@@ -70,7 +86,7 @@ const db = firebase.firestore();
   }catch(e){}
 })();
 </script>
-<script src="app.js?v=8.14"></script>
+<script src="app.js?v=8.15"></script>
 <script>
 /* 8.14: حفظ المسودة فورًا لما التطبيق يروح للخلفية أو يتقفل */
 (function(){
