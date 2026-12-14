@@ -70,12 +70,52 @@ const db = firebase.firestore();
   }catch(e){}
 })();
 </script>
-<script src="app.js?v=8.11"></script>
+<script src="app.js?v=8.12"></script>
 <script>
   // تسجيل الـ Service Worker — التطبيق يفتح من غير إنترنت بعد أول زيارة
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("sw.js").catch(function () {});
+      navigator.serviceWorker.register("sw.js").then(function (reg) {
+        /* 8.12: بدل ما التطبيق يفضل على كود قديم من غير ما حد يعرف، بنشوف لو فيه إصدار جديد
+           وبنعرض شريط «فيه تحديث — اضغط». مفيش أي إعادة تحميل لوحدها، والضغط بيترفض
+           لو فيه نافذة مفتوحة أو خانة بتتكتب. */
+        var _updShown = false;
+        function showUpdBar() {
+          if (_updShown || document.getElementById("updBar812")) return;
+          _updShown = true;
+          var el = document.createElement("div");
+          el.id = "updBar812";
+          el.setAttribute("dir", "rtl");
+          el.style.cssText = "position:fixed;left:10px;right:10px;top:8px;z-index:99998;display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:#0C3C6B;border:1px solid rgba(255,255,255,.3);color:#fff;font-size:12px;line-height:1.6;box-shadow:0 6px 24px rgba(0,0,0,.3)";
+          el.innerHTML = '<span style="flex:1;min-width:0">فيه تحديث جديد للتطبيق جاهز</span><button type="button" id="updBtn812" style="flex:0 0 auto;background:#fff;border:0;color:#0C3C6B;border-radius:9px;font:inherit;font-weight:700;padding:5px 10px;cursor:pointer">حدّث دلوقتي</button><button type="button" id="updClose812" aria-label="إغلاق" style="flex:0 0 auto;background:transparent;border:0;color:inherit;font-size:18px;line-height:1;padding:0 4px;cursor:pointer">×</button>';
+          document.body.appendChild(el);
+          el.querySelector("#updBtn812").onclick = function () {
+            var a = document.activeElement;
+            if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
+              alert("انت بتكتب دلوقتي. خلّص وبعدين اضغط تحديث");
+              return;
+            }
+            try { reg.waiting && reg.waiting.postMessage("skip-waiting"); } catch (e) {}
+            try { sessionStorage.setItem("selim_swReload812", "1"); } catch (e) {}
+            setTimeout(function () { location.reload(); }, 500);
+          };
+          el.querySelector("#updClose812").onclick = function () { el.style.display = "none"; _updShown = false; };
+        }
+        function checkUpd() {
+          try {
+            reg.update().then(function () { if (reg.waiting) showUpdBar(); }).catch(function () {});
+          } catch (e) {}
+        }
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          try { if (sessionStorage.getItem("selim_swReload812")) return; } catch (e) {}
+          showUpdBar();
+        });
+        setTimeout(checkUpd, 8000);
+        setInterval(checkUpd, 15 * 60 * 1000);
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) checkUpd();
+        });
+      }).catch(function () {});
     });
   }
 </script>
