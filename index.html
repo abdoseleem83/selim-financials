@@ -46,7 +46,31 @@ const auth = firebase.auth();
 const db = firebase.firestore();
 </script>
 
-<script src="app.js?v=8.10"></script>
+<script>
+/* 8.11: طلب حفظ دائم للبيانات على الجهاز + تنبيه تثبيت التطبيق على آيفون */
+(function(){
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){}); }catch(e){}
+  try{
+    var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if(standalone) return;
+    var ua = navigator.userAgent || "";
+    var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if(!ios) return;
+    if(localStorage.getItem("selim_iosHint_811") === "1") return;
+    var el = document.createElement("div");
+    el.id = "iosHint811";
+    el.setAttribute("dir", "rtl");
+    el.style.cssText = "position:fixed;left:10px;right:10px;top:8px;z-index:99999;display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:#0C3C6B;border:1px solid rgba(255,255,255,.25);color:#fff;font-size:12px;line-height:1.6;box-shadow:0 6px 24px rgba(0,0,0,.3)";
+    el.innerHTML = '<span style="flex:1;min-width:0">ضيف التطبيق على الشاشة الرئيسية عشان بياناتك تفضل محفوظة على الجهاز: زرار المشاركة تحت ← «إضافة إلى الشاشة الرئيسية».</span><button type="button" id="iosHintClose811" aria-label="إغلاق" style="flex:0 0 auto;background:transparent;border:0;color:inherit;font-size:18px;line-height:1;padding:0 4px;cursor:pointer">×</button>';
+    document.body.appendChild(el);
+    el.querySelector("#iosHintClose811").onclick = function(){
+      try{ localStorage.setItem("selim_iosHint_811", "1"); }catch(e){}
+      el.remove();
+    };
+  }catch(e){}
+})();
+</script>
+<script src="app.js?v=8.11"></script>
 <script>
   // تسجيل الـ Service Worker — التطبيق يفتح من غير إنترنت بعد أول زيارة
   if ("serviceWorker" in navigator) {
