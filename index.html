@@ -106,8 +106,7 @@ try {
     snap.forEach(function (d) { out.push(obj(d)); });
     return out;
   }
-  async function exportAll() {
-    var btn = document.getElementById("jsonExport816");
+  async function exportAll(btn) {
     if (btn) { btn.disabled = true; btn.textContent = "بيجهّز النسخة…"; }
     try {
       var out = { app: "selim-financials", at: new Date().toISOString(), readOnly: true, data: {} };
@@ -155,32 +154,13 @@ try {
     } catch (e) {
       try { alert("تعذّر تجهيز النسخة: " + (e && e.message ? e.message : e)); } catch (_) {}
     }
-    if (btn) { btn.disabled = false; btn.textContent = "نزّل نسخة JSON من بياناتك"; }
+    if (btn) { btn.disabled = false; btn.textContent = "⬇ نزّل نسخة JSON من بياناتك"; }
   }
+  /* 8.19: الزرار بقى زرار عادي جوه شاشة «الشركات والفروع» بس — مفيش زرار عائم */
   window.selimExportJSON816 = exportAll;
-  // الزرار بيظهر بس بعد تسجيل الدخول
-  function ensureBtn() {
-    try {
-      var signedIn = !!(window.firebase && firebase.auth().currentUser);
-      var el = document.getElementById("jsonExport816");
-      if (!signedIn) { if (el) el.style.display = "none"; return; }
-      if (!el) {
-        el = document.createElement("button");
-        el.id = "jsonExport816";
-        el.type = "button";
-        el.textContent = "نزّل نسخة JSON من بياناتك";
-        el.style.cssText = "position:fixed;right:8px;bottom:calc(var(--selim-navh, 96px) + 8px);z-index:9000;font-size:11px;padding:6px 9px;border-radius:9px;border:1px solid rgba(12,60,107,.35);background:rgba(255,255,255,.92);color:#0C3C6B;cursor:pointer";
-        el.onclick = exportAll;
-        document.body.appendChild(el);
-      }
-      el.style.display = "block";
-    } catch (e) {}
-  }
-  setTimeout(ensureBtn, 3000);
-  setInterval(ensureBtn, 5000);
 })();
 </script>
-<script src="app.js?v=8.18"></script>
+<script src="app.js?v=8.19"></script>
 <script>
 /* 8.17: قياس الشريط السفلي المثبّت وتحديث المساحة تحته.
    المشكلة: الشريط (position:fixed) بيقعد فوق المحتوى، والمساحة الثابتة (150px)

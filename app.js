@@ -2587,7 +2587,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.18";
+const APP_VERSION = "8.19";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -19704,6 +19704,8 @@ body.v12on #root > div > div.no-print > div:last-child{display:none !important}
 .v12nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:7px 2px 6px;border-radius:18px;color:#5B6B84;font:600 10.5px ${FONT};cursor:pointer}
 .v12nav button.on{background:#EAF1FB;color:#1F5FBF;font-weight:800}
 .v12nav button:disabled{color:#B8C3D3;cursor:not-allowed}
+.v12json{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:12px 14px;border-radius:16px;border:1.5px dashed #C7D8F2;background:#fff;color:#0E2A52;font:700 12.5px ${FONT};cursor:pointer}
+.v12json:disabled{opacity:.65;cursor:wait}
 .v12wrap{max-width:760px;margin:0 auto;padding:14px 14px calc(var(--selim-navh, 96px) + 62px);font-family:${FONT}}
 .v12hdr{background:#fff;border-radius:0 0 26px 26px;box-shadow:0 6px 22px rgba(10,27,51,.06);padding:calc(12px + env(safe-area-inset-top)) 14px 14px}
 .v12hdr .row{display:flex;align-items:center;gap:9px;max-width:760px;margin:0 auto}
@@ -19899,7 +19901,11 @@ function V12Companies(p){
       H("button", { className: "v12add", onClick: function(){
         const nm = ask("اسم الشركة أو الفرع الجديد:");
         if (nm) p.onAdd(nm);
-      } }, "+ إضافة شركة أو فرع")));
+      } }, "+ إضافة شركة أو فرع"),
+      /* 8.19: تنزيل نسخة JSON — زرار عادي هنا بس، مش عائم على كل الشاشات */
+      H("button", { className: "v12json", id: "jsonExportBtn819", onClick: function(ev){
+        if (typeof window.selimExportJSON816 === "function") window.selimExportJSON816(ev.currentTarget);
+      } }, "\u2B07 \u0646\u0632\u0651\u0644 \u0646\u0633\u062e\u0629 JSON \u0645\u0646 \u0628\u064a\u0627\u0646\u0627\u062a\u0643")));
 }
 
 function V12CompanyHome(p){
