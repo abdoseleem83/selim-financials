@@ -17373,7 +17373,7 @@ body.v12on #root > div > div.no-print > div:last-child{display:none !important}
 .v12nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:7px 2px 6px;border-radius:18px;color:#5B6B84;font:600 10.5px ${FONT};cursor:pointer}
 .v12nav button.on{background:#EAF1FB;color:#1F5FBF;font-weight:800}
 .v12nav button:disabled{color:#B8C3D3;cursor:not-allowed}
-.v12wrap{max-width:760px;margin:0 auto;padding:14px 14px 150px;font-family:${FONT}}
+.v12wrap{max-width:760px;margin:0 auto;padding:14px 14px calc(var(--selim-navh, 96px) + 62px);font-family:${FONT}}
 .v12hdr{background:#fff;border-radius:0 0 26px 26px;box-shadow:0 6px 22px rgba(10,27,51,.06);padding:calc(12px + env(safe-area-inset-top)) 14px 14px}
 .v12hdr .row{display:flex;align-items:center;gap:9px;max-width:760px;margin:0 auto}
 .v12hdr .t1{font-size:17px;font-weight:700;color:${V.ink};line-height:1.25}
@@ -17435,7 +17435,7 @@ body.v12on #root > div > div.no-print > div:last-child{display:none !important}
 .v12sw i{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:.2s;display:block}
 .v12sw.on{background:${V.brick}}
 .v12sw.on i{right:15px}
-.v12fab{position:fixed;bottom:84px;left:16px;z-index:55;width:56px;height:56px;border-radius:20px;border:0;background:linear-gradient(135deg,#C05536,#A03D25);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px rgba(180,71,44,.34);cursor:pointer}
+.v12fab{position:fixed;bottom:calc(var(--selim-navh, 96px) + 14px);left:16px;z-index:55;width:56px;height:56px;border-radius:20px;border:0;background:linear-gradient(135deg,#C05536,#A03D25);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px rgba(180,71,44,.34);cursor:pointer}
 .v12scrim{position:fixed;inset:0;background:rgba(8,31,66,.42);z-index:80}
 .v12sheet{position:fixed;left:0;right:0;bottom:0;z-index:81;background:#fff;border-radius:24px 24px 0 0;padding:8px 16px 18px;box-shadow:0 -14px 40px rgba(8,31,66,.22);max-height:86vh;overflow:auto}
 .v12grab{width:38px;height:4px;border-radius:4px;background:#D7E2F2;margin:4px auto 12px}

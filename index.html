@@ -25,8 +25,14 @@
 <script src="vendor/firebase-firestore-compat.js"></script>
 
 <style>
-  html, body { margin: 0; padding: 0; overflow-x: hidden; max-width: 100%; overscroll-behavior-y: none; }
-  #root { min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  html, body { margin: 0; padding: 0; max-width: 100%; height: 100%; overflow: hidden; overscroll-behavior-y: none; }
+  /* 8.17: #root هو اللي بيسكرول (مش الصفحة نفسها). في التطبيق المثبّت على أندرويد
+     كان السكرول بيتوقف وما بنوصلش لآخر المحتوى؛ كده فيه سكرول واحد واضح ومضمون. */
+  #root { height: 100%; min-height: 100vh; min-height: 100dvh; max-width: 100%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+  @media print { html, body, #root { height: auto !important; overflow: visible !important; } }
+  /* 8.17: ارتفاع الشريط السفلي الحقيقي — المساحة تحت المحتوى بتتحسب منه،
+     فمهما كبر خط الموبايل أو زاد الشريط، مفيش بند بيقف وراه. */
+  :root { --selim-navh: 96px; }
 </style>
 </head>
 <body>
@@ -145,7 +151,7 @@ try {
         el.id = "jsonExport816";
         el.type = "button";
         el.textContent = "نزّل نسخة JSON من بياناتك";
-        el.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9000;font-size:11px;padding:6px 9px;border-radius:9px;border:1px solid rgba(12,60,107,.35);background:rgba(255,255,255,.92);color:#0C3C6B;cursor:pointer";
+        el.style.cssText = "position:fixed;right:8px;bottom:calc(var(--selim-navh, 96px) + 8px);z-index:9000;font-size:11px;padding:6px 9px;border-radius:9px;border:1px solid rgba(12,60,107,.35);background:rgba(255,255,255,.92);color:#0C3C6B;cursor:pointer";
         el.onclick = exportAll;
         document.body.appendChild(el);
       }
@@ -156,7 +162,43 @@ try {
   setInterval(ensureBtn, 5000);
 })();
 </script>
-<script src="app.js?v=8.16"></script>
+<script src="app.js?v=8.17"></script>
+<script>
+/* 8.17: قياس الشريط السفلي المثبّت وتحديث المساحة تحته.
+   المشكلة: الشريط (position:fixed) بيقعد فوق المحتوى، والمساحة الثابتة (150px)
+   كانت بتكفي على حجم خط عادي، ولو الخط كبر أو الشريط زاد، آخر بند بيختفي وراه.
+   الحل: بنقيس ارتفاع الشريط + المسافة من تحت الشاشة، وبنحطها في --selim-navh،
+   والمحتوى بياخد padding-bottom منها. مفيش أي تغيير في البيانات أو الحسابات. */
+(function(){
+  function findBar(){
+    var n = document.querySelector('.v12nav');
+    if (n && n.getBoundingClientRect().height > 0) return n;
+    var all = document.querySelectorAll('#root div');
+    for (var i = 0; i < all.length; i++){
+      var d = all[i], s = getComputedStyle(d);
+      if (s.position !== 'fixed') continue;
+      var r = d.getBoundingClientRect();
+      if (r.height > 0 && r.height < 200 && r.bottom >= window.innerHeight - 8) return d;
+    }
+    return null;
+  }
+  function apply(){
+    try{
+      var bar = findBar();
+      if (!bar) return;
+      var r = bar.getBoundingClientRect();
+      var gap = Math.max(0, Math.round(window.innerHeight - r.bottom));
+      var h = Math.round(r.height) + gap;
+      if (h > 0 && h < 400) document.documentElement.style.setProperty('--selim-navh', h + 'px');
+    }catch(e){}
+  }
+  window.addEventListener('resize', apply);
+  window.addEventListener('orientationchange', apply);
+  document.addEventListener('visibilitychange', apply);
+  setTimeout(apply, 500);
+  setInterval(apply, 1500);
+})();
+</script>
 <script>
 /* 8.14: حفظ المسودة فورًا لما التطبيق يروح للخلفية أو يتقفل */
 (function(){
