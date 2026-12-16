@@ -111,10 +111,28 @@ try {
     if (btn) { btn.disabled = true; btn.textContent = "بيجهّز النسخة…"; }
     try {
       var out = { app: "selim-financials", at: new Date().toISOString(), readOnly: true, data: {} };
-      out.data.settings = await dump(db.collection("settings"));
+      /* 8.18: قواعد فايرستور بتمنع قراءة مجموعة settings أو companies كلها (list).
+         كان التصدير بيعمل كده فكان بيرجع Missing or insufficient permissions.
+         دلوقتي بنقرأ بنفس الطريقة اللي التطبيق بيقرأ بيها:
+         مستند التصنيف بتاع المستخدم بالمعرّف، والشركات بالاستعلامات المفلترة. */
+      var user = firebase.auth().currentUser;
+      if (!user) throw new Error("لازم تسجّل الدخول الأول");
+      var mapSnap = await db.collection("settings").doc("classmap_" + user.uid).get();
+      out.data.settings = mapSnap.exists ? obj(mapSnap) : null;
+      var mail = String(user.email || "").trim(), low = mail.toLowerCase();
+      var mails = mail && mail !== low ? [low, mail] : [low];
+      var seen = {}, cDocs = [];
+      var qs = [
+        db.collection("companies").where("ownerUid", "==", user.uid),
+        db.collection("companies").where("editorEmails", "array-contains-any", mails),
+        db.collection("companies").where("viewerEmails", "array-contains-any", mails)
+      ];
+      for (var qi = 0; qi < qs.length; qi++) {
+        var qs2 = await qs[qi].get();
+        qs2.forEach(function (d) { if (!seen[d.id]) { seen[d.id] = 1; cDocs.push(d); } });
+      }
       var companies = [];
-      var cSnap = await db.collection("companies").get();
-      for (const cDoc of cSnap.docs) {
+      for (const cDoc of cDocs) {
         var c = obj(cDoc);
         c.periods = await dump(cDoc.ref.collection("periods"));
         var archSnap = await cDoc.ref.collection("archives").get();
