@@ -2587,7 +2587,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.17";
+const APP_VERSION = "8.18";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -19862,7 +19862,7 @@ function V12Companies(p){
       H("div", { className: "row" },
         H("div", { style: { flex: 1, minWidth: 0 } },
           H("div", { className: "t1" }, "الشركات والفروع"),
-          H("div", { className: "t2" }, list.length + " شركة · كل شركة بقوائمها وزكاتها")),
+          H("div", { className: "t2" }, list.length + " شركة · كل شركة بقوائمها وزكاتها · نسخة " + APP_VERSION)),
         H("button", { className: "v12icb", title: "إضافة شركة", onClick: function(){
           const nm = ask("اسم الشركة أو الفرع الجديد:");
           if (nm) p.onAdd(nm);
@@ -20060,7 +20060,7 @@ function V12Library(p){
         icb(P.back, p.onBack, "رجوع"),
         H("div", { style: { flex: 1, minWidth: 0 } },
           H("div", { className: "t1" }, "مكتبة التقارير"),
-          H("div", { className: "t2" }, (p.company ? p.company.name : "") + " · " + (typeof STMT_TABS !== "undefined" ? STMT_TABS.length : 0) + " تقرير")))),
+          H("div", { className: "t2" }, (p.company ? p.company.name : "") + " · " + (typeof STMT_TABS !== "undefined" ? STMT_TABS.length : 0) + " تقرير · نسخة " + APP_VERSION)))),
     H("div", { className: "v12wrap" },
       groups.map(g => H("div", { key: g.title },
         H("div", { className: "v12grp" }, g.title),
