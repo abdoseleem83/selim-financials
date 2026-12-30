@@ -61,6 +61,15 @@ function arMatch(re, text) {
   return normRe(re).test(normAr(text));
 }
 
+/* v8.20: بحث عربي — «احمد» يلاقي «أحمد» و«فاطمه» تلاقي «فاطمة»، والأرقام العربية (٠١٢) تتطابق مع اللاتينية */
+function arIncludes(text, q) {
+  const t = String(text == null ? "" : text);
+  const s = String(q == null ? "" : q).trim();
+  if (!s) return true;
+  if (t.includes(s)) return true;
+  return normAr(normalizeDigits(t)).includes(normAr(normalizeDigits(s)));
+}
+
 /* مفتاح الحساب: الكود لو موجود، وإلا الاسم.
  * لازم يكون الكود هو الأساس عشان حسابين بنفس الاسم في فرعين مختلفين
  * مايتلغبطوش — لا في التصنيف ولا في بنود الزكاة. */
@@ -2587,7 +2596,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.19";
+const APP_VERSION = "8.20";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -3900,7 +3909,7 @@ function ParentClassify({
     });
     setClassMap(next);
   };
-  const visible = atLevel.filter(p => !filter || p.name.includes(filter) || p.code.includes(filter));
+  const visible = atLevel.filter(p => !filter || arIncludes(p.name, filter) || arIncludes(p.code, filter));
   const doneCount = visible.filter(p => classMap[p.code]).length;
   const newCount = visible.filter(p => isNew(p.code, p.name) && !classMap[p.code]).length;
   const levelName = lv => lv === 1 ? "المستوى الأول (الحسابات الرئيسية)" : lv === 2 ? "المستوى الثاني" : lv === 3 ? "المستوى الثالث" : `المستوى ${lv}`;
@@ -4102,7 +4111,7 @@ function ClassifyTable({
   const totalDebit = rows.reduce((s, r) => s + r.debit, 0);
   const totalCredit = rows.reduce((s, r) => s + r.credit, 0);
   const diff = totalDebit - totalCredit;
-  const visible = rows.filter(r => !filter || r.name.includes(filter) || r.code.includes(filter));
+  const visible = rows.filter(r => !filter || arIncludes(r.name, filter) || arIncludes(r.code, filter));
   const setCat = (id, v) => setRows(rows.map(r => r.id === id ? {
     ...r,
     category: v
@@ -9257,7 +9266,7 @@ function BalanceSheet({
       border: `1px solid ${RULE}`,
       borderRadius: 8
     }
-  }, allAccounts.filter(a => !browseQ || a.name.includes(browseQ)).slice(0, 300).map((a, i) => /*#__PURE__*/React.createElement("button", {
+  }, allAccounts.filter(a => !browseQ || arIncludes(a.name, browseQ)).slice(0, 300).map((a, i) => /*#__PURE__*/React.createElement("button", {
     key: i,
     onClick: () => {
       setBrowseOpen(false);
@@ -13905,7 +13914,7 @@ function ZakatModule({
     // بمفتاح الحساب مش بالاسم: كان أي حساب تاني بنفس الاسم بيختفي
     // من القايمة لمجرد إن واحد بالاسم ده مضاف خلاص
     const usedKeys = new Set(srcs.map(acctKey));
-    const remaining = pickableAccounts.filter(a => !usedKeys.has(acctKey(a))).filter(a => !pickSearch || a.name.includes(pickSearch) || (a.code || "").includes(pickSearch));
+    const remaining = pickableAccounts.filter(a => !usedKeys.has(acctKey(a))).filter(a => !pickSearch || arIncludes(a.name, pickSearch) || arIncludes(a.code || "", pickSearch));
     return /*#__PURE__*/React.createElement(React.Fragment, null, pickForItem && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 11.5,
@@ -14039,7 +14048,7 @@ function ZakatModule({
     }, parentGroups.map(g => ({
       ...g,
       kids: g.children.filter(c => !usedKeys.has(acctKey(c)))
-    })).filter(g => g.kids.length > 0).filter(g => !pickSearch || g.name.includes(pickSearch) || g.kids.some(c => c.name.includes(pickSearch))).slice(0, 60).map((g, gi) => /*#__PURE__*/React.createElement("div", {
+    })).filter(g => g.kids.length > 0).filter(g => !pickSearch || arIncludes(g.name, pickSearch) || g.kids.some(c => arIncludes(c.name, pickSearch))).slice(0, 60).map((g, gi) => /*#__PURE__*/React.createElement("div", {
       key: gi,
       style: {
         borderBottom: `1px solid ${RULE}`
@@ -15806,7 +15815,7 @@ function TrialBalanceView({
     const o = ALL_CATS.find(x => x.v === v);
     return o ? o.label : v || "—";
   };
-  const list = (rows || []).filter(r => (r.debit || 0) !== 0 || (r.credit || 0) !== 0).filter(r => !onlyUnclassified || !r.category || r.category === "ignore").filter(r => !q || (r.name || "").includes(q) || (r.code || "").includes(q)).sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), undefined, {
+  const list = (rows || []).filter(r => (r.debit || 0) !== 0 || (r.credit || 0) !== 0).filter(r => !onlyUnclassified || !r.category || r.category === "ignore").filter(r => !q || arIncludes(r.name || "", q) || arIncludes(r.code || "", q)).sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), undefined, {
     numeric: true
   }));
   const totD = list.reduce((s, r) => s + (r.debit || 0), 0);
