@@ -2596,7 +2596,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.20";
+const APP_VERSION = "8.21";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -18226,7 +18226,7 @@ function MainApp({
       boxShadow: "0 -6px 18px rgba(11,42,91,0.07)",
       paddingBottom: "env(safe-area-inset-bottom, 0px)"
     },
-    className: "no-print"
+    className: "no-print selim-bnav"
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 720,

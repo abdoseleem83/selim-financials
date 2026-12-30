@@ -33,6 +33,11 @@
   /* 8.17: ارتفاع الشريط السفلي الحقيقي — المساحة تحت المحتوى بتتحسب منه،
      فمهما كبر خط الموبايل أو زاد الشريط، مفيش بند بيقف وراه. */
   :root { --selim-navh: 96px; }
+  /* 8.21: البند ٩ — وانت بتكتب، الشريط السفلي يختفي والصفحة تاخد مسافة بقدر الكيبورد،
+     عشان الخانة اللي بتكتب فيها تفضل ظاهرة فوق الكيبورد مش تحته */
+  html.kb-open .selim-bnav { display: none !important; }
+  html.kb-open .v12fab { display: none !important; }
+  html.kb-open #root { padding-bottom: calc(var(--kb-inset, 0px) + 12px) !important; }
 </style>
 </head>
 <body>
@@ -160,7 +165,56 @@ try {
   window.selimExportJSON816 = exportAll;
 })();
 </script>
-<script src="app.js?v=8.20"></script>
+<script src="app.js?v=8.21"></script>
+<script>
+/* 8.21: البند ٩ — أول ما خانة كتابة تتاخد تركيز: الشريط السفلي يختفي، والصفحة تزق
+   الخانة للنص بعد ما الكيبورد يفتح، ولو visualViewport متاح المسافة السفلية بتتظبط على ارتفاع الكيبورد.
+   مفيش أي لمس للبيانات أو الحسابات — كل اللي بيتغيّر شكل وقت الكتابة بس. */
+(function(){
+  var TYPES=/^(checkbox|radio|button|submit|reset|file|range|color|image|hidden)$/i;
+  function typing(el){return !!el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&!TYPES.test(el.type||'')));}
+  var root=document.documentElement, vv=window.visualViewport, t=null, last=null;
+  function inset(){
+    if(!vv) return 0;
+    var h=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop));
+    return h>60?h:0;
+  }
+  function visH(){ return Math.round(vv?vv.height:window.innerHeight); }
+  function sync(){
+    root.style.setProperty('--kb-inset', inset()+'px');
+    root.classList.toggle('kb-open', typing(document.activeElement)||inset()>0);
+  }
+  function reveal(el){
+    if(!typing(el)||!el.isConnected) return;
+    var r=el.getBoundingClientRect(), vh=visH(), m=20;
+    if(r.bottom>vh-m||r.top<m){
+      var sc=document.getElementById('root')||document.scrollingElement;
+      if(!sc) return;
+      var delta=r.top-Math.max(m,(vh-r.height)/2);
+      try{ sc.scrollBy({top:delta,behavior:'smooth'}); }catch(_){ sc.scrollTop+=delta; }
+    }
+  }
+  document.addEventListener('focusin',function(e){
+    if(!typing(e.target)) return;
+    last=e.target;
+    root.classList.add('kb-open');
+    clearTimeout(t);
+    t=setTimeout(function(){ sync(); reveal(last); },320);
+  },true);
+  document.addEventListener('focusout',function(e){
+    if(!typing(e.target)) return;
+    clearTimeout(t);
+    setTimeout(function(){
+      if(!typing(document.activeElement)){ root.classList.remove('kb-open'); root.style.setProperty('--kb-inset','0px'); }
+    },220);
+  },true);
+  if(vv){
+    vv.addEventListener('resize',function(){ sync(); reveal(document.activeElement); });
+    vv.addEventListener('scroll',function(){ sync(); });
+  }
+  window.addEventListener('orientationchange',function(){ setTimeout(sync,300); });
+})();
+</script>
 <script>
 /* 8.17: قياس الشريط السفلي المثبّت وتحديث المساحة تحته.
    المشكلة: الشريط (position:fixed) بيقعد فوق المحتوى، والمساحة الثابتة (150px)
