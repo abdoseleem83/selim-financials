@@ -2596,7 +2596,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.21";
+const APP_VERSION = "8.22";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -3989,6 +3989,7 @@ function ParentClassify({
     }
   }, "\u26A0 ", newCount, " \u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F"))), /*#__PURE__*/React.createElement("input", {
     placeholder: "\u0628\u062D\u062B \u0628\u0627\u0633\u0645 \u0623\u0648 \u0643\u0648\u062F\u2026",
+    "aria-label": "\u0628\u062D\u062B \u0628\u0627\u0633\u0645 \u0623\u0648 \u0643\u0648\u062F \u0627\u0644\u062D\u0633\u0627\u0628",
     value: filter,
     onChange: e => setFilter(e.target.value),
     style: {
@@ -4126,6 +4127,8 @@ function ClassifyTable({
     }
   }, /*#__PURE__*/React.createElement("input", {
     placeholder: "\u0628\u062D\u062B \u0628\u0627\u0633\u0645 \u0623\u0648 \u0643\u0648\u062F \u0627\u0644\u062D\u0633\u0627\u0628\u2026",
+    "aria-label": "\u0628\u062D\u062B \u0628\u0627\u0633\u0645 \u0623\u0648 \u0643\u0648\u062F \u0627\u0644\u062D\u0633\u0627\u0628",
+    "aria-label": "\u0628\u062D\u062B \u0628\u0627\u0633\u0645 \u0623\u0648 \u0643\u0648\u062F \u0627\u0644\u062D\u0633\u0627\u0628",
     value: filter,
     onChange: e => setFilter(e.target.value),
     style: {
@@ -8353,8 +8356,17 @@ function ExportBtns({
   };
   const Modal = ({
     children,
-    onClose
-  }) => /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    onClose,
+    label
+  }) => {
+    /* 8.22: البند ١٠ — النافذة تتقفل بمفتاح Esc، ومتوصّفة للقارئ الصوتي كنافذة */
+    React.useEffect(() => {
+      if (!onClose) return undefined;
+      const onKey = (e) => { if (e.key === "Escape") onClose(); };
+      document.addEventListener("keydown", onKey);
+      return () => document.removeEventListener("keydown", onKey);
+    }, [onClose]);
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     onClick: onClose,
     style: {
       position: "fixed",
@@ -8379,8 +8391,13 @@ function ExportBtns({
       display: "flex",
       flexDirection: "column",
       overflow: "hidden"
-    }
+    },
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-label": label || "\u0646\u0627\u0641\u0630\u0629",
+    tabIndex: -1
   }, children));
+  };
   return /*#__PURE__*/React.createElement("div", {
     style: {
       position: "relative",
@@ -9248,6 +9265,8 @@ function BalanceSheet({
   }, "\u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0645\u0631\u062A\u0628\u0629 \u0628\u0627\u0644\u0642\u064A\u0645\u0629 \u2014 \u0627\u0644\u0623\u0643\u0628\u0631 \u0623\u0648\u0644\u0627\u064B"), /*#__PURE__*/React.createElement("input", {
     autoFocus: true,
     placeholder: "\u0627\u0628\u062D\u062B \u0628\u0627\u0633\u0645 \u0627\u0644\u062D\u0633\u0627\u0628\u2026",
+    "aria-label": "\u0628\u062D\u062B \u0628\u0627\u0633\u0645 \u0623\u0648 \u0643\u0648\u062F \u0627\u0644\u062D\u0633\u0627\u0628",
+    "aria-label": "\u0628\u062D\u062B \u0628\u0627\u0633\u0645 \u0623\u0648 \u0643\u0648\u062F \u0627\u0644\u062D\u0633\u0627\u0628",
     value: browseQ,
     onChange: e => setBrowseQ(e.target.value),
     style: {

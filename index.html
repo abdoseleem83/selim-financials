@@ -38,6 +38,12 @@
   html.kb-open .selim-bnav { display: none !important; }
   html.kb-open .v12fab { display: none !important; }
   html.kb-open #root { padding-bottom: calc(var(--kb-inset, 0px) + 12px) !important; }
+  /* 8.22: البند ١٠ — حلقة تركيز واضحة لما تتنقّل بالكيبورد، ومش بتظهر مع اللمس */
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid #1D6FB8 !important;
+    outline-offset: 2px !important;
+    border-radius: 6px;
+  }
 </style>
 </head>
 <body>
@@ -165,7 +171,7 @@ try {
   window.selimExportJSON816 = exportAll;
 })();
 </script>
-<script src="app.js?v=8.21"></script>
+<script src="app.js?v=8.22"></script>
 <script>
 /* 8.21: البند ٩ — أول ما خانة كتابة تتاخد تركيز: الشريط السفلي يختفي، والصفحة تزق
    الخانة للنص بعد ما الكيبورد يفتح، ولو visualViewport متاح المسافة السفلية بتتظبط على ارتفاع الكيبورد.
