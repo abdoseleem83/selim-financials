@@ -2641,7 +2641,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.28";
+const APP_VERSION = "8.29";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -7836,7 +7836,7 @@ function computeSafeCuts(el, canvas) {
 }
 
 // يقسّم صورة قائمة على صفحات PDF مع ترويسة "تابع"
-async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot, fitMin = 0, safeCuts = null, widthFrac = 1, majorOnly = false) {
+async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot, fitMin = 0, safeCuts = null, widthFrac = 1, majorOnly = false, headerPx = 0) {
   const margin = 7;
   const contHeaderMm = 9;
   let rendered = 0;
@@ -7904,7 +7904,9 @@ async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot
   /* لو المستند محتاج صفحتين بس والتانية هتفضل فاضية تقريبًا، بنقسّم بالتساوي.
      غير كده بنملى كل صفحة لآخرها — ده الطبيعي في مستند مطبوع، وآخر صفحة تبقى
      أقل امتلاءً. غير كده الصفحة الأولى كانت بتطلع نصها فاضي. */
-  const balanced = planned === 2 && canvas.height > pxFirst && canvas.height - pxFirst < pxCont * 0.35;
+  /* 8.29: لو المستند أكتر من صفحة، بنوزّع المحتوى بالتساوي على الصفحات —
+     مفيش صفحة زحمة وصفحة سطرين. */
+  const balanced = planned > 1;
   while (rendered < canvas.height) {
     // أضف الصفحة أولاً بالاتجاه الصحيح ثم اقرأ أبعادها (مهم عند خلط أفقي/طولي)
     if (!(isFirstStatement && pageNo === 1)) {
@@ -7991,10 +7993,42 @@ async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot
     sctx.fillRect(0, 0, slice.width, slice.height);
     sctx.drawImage(canvas, 0, rendered, canvas.width, slicePx, 0, 0, canvas.width, slicePx);
     if (pageNo > 1 && contImg) pdf.addImage(contImg, "JPEG", margin, margin, usableW, contHeaderMm - 1.5);
-    const y = pageNo === 1 ? margin : margin + contHeaderMm;
+    let y = pageNo === 1 ? margin : margin + contHeaderMm;
+    const drawnH = slicePx * mmPerPx * fitSc;
+    /* 8.29: الصفحة الواحدة القصيرة — العنوان يفضل فوق والجدول يتوسّط في
+       المساحة الباقية بدل ما الصفحة تطلع نصها فاضي. لو مفيش عنوان معروف
+       بنوسّط المحتوى كله. */
+    const centerBody = planned === 1 && headerPx > 0 && headerPx < slicePx * 0.85 && drawnH < availMm - 6;
     // JPEG بدل PNG: مفيش شفافية يعني مفيش SMask، والقوائم نص وخطوط على أبيض
     // فالفرق في الوضوح مش ملحوظ عند 2x بينما الحجم بيقلّ عشرات المرات.
-    pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + usableW * (1 - widthFrac * fitSc) / 2, y, usableW * widthFrac * fitSc, slicePx * mmPerPx * fitSc);
+    const drawX = margin + usableW * (1 - widthFrac * fitSc) / 2;
+    const drawW = usableW * widthFrac * fitSc;
+    if (centerBody) {
+      /* العنوان زي ما هو فوق، والجدول متوسّط في المساحة الفاضية تحته */
+      const headMm = headerPx * mmPerPx * fitSc;
+      const bodyPx = slicePx - headerPx;
+      const bodyMm = bodyPx * mmPerPx * fitSc;
+      const slack = availMm - headMm - bodyMm;
+      const headSlice = document.createElement("canvas");
+      headSlice.width = canvas.width;
+      headSlice.height = headerPx;
+      const hctx = headSlice.getContext("2d");
+      hctx.fillStyle = "#FFFFFF";
+      hctx.fillRect(0, 0, headSlice.width, headSlice.height);
+      hctx.drawImage(canvas, 0, rendered, canvas.width, headerPx, 0, 0, canvas.width, headerPx);
+      const bodySlice = document.createElement("canvas");
+      bodySlice.width = canvas.width;
+      bodySlice.height = bodyPx;
+      const bctx = bodySlice.getContext("2d");
+      bctx.fillStyle = "#FFFFFF";
+      bctx.fillRect(0, 0, bodySlice.width, bodySlice.height);
+      bctx.drawImage(canvas, 0, rendered + headerPx, canvas.width, bodyPx, 0, 0, canvas.width, bodyPx);
+      pdf.addImage(headSlice.toDataURL("image/jpeg", 0.94), "JPEG", drawX, y, drawW, headMm);
+      pdf.addImage(bodySlice.toDataURL("image/jpeg", 0.94), "JPEG", drawX, y + headMm + Math.max(0, slack) / 2, drawW, bodyMm);
+    } else {
+      if (planned === 1 && drawnH < availMm - 6) y += (availMm - drawnH) / 2;
+      pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", drawX, y, drawW, slicePx * mmPerPx * fitSc);
+    }
     pageNums.push(pdf.internal.getCurrentPageInfo().pageNumber);
     rendered += slicePx;
     pageNo += 1;
@@ -8154,6 +8188,65 @@ function calmPdfColors(root) {
    الورقة كان عموده الشمال بيتقطع في الـPDF (في RTL الزيادة بتخرج ناحية الشمال)
    والأرقام تطلع ناقصة. الدالة دي بتصغّر خط الجدول بخطوات صغيرة لحد ما يدخل،
    وبترجّع الخط زي ما كان بعد التصوير. مش بتلمس أي رقم ولا حساب. */
+/* 8.29: المركز المالي — عمود البيان ياخد عرض نصه بالظبط (مش باقي الصندوق)،
+   وعمود الأرقام ياخد الباقي والأرقام بتتصفّ على اليمين جنب البيان، فمفيش
+   فراغ في النص بين الرقم والبيان. جداول المركز المالي table-layout: fixed
+   وكل جدول صف واحد، فعرض الأعمدة بيتحدد من خلايا الصف الأول. */
+function tightenBalance(el) {
+  const restores = [];
+  el.querySelectorAll("table").forEach(t => {
+    const cells = Array.from(t.querySelectorAll("td,th"));
+    const nums = cells.filter(c => /\d[\d,]*\.\d{2}/.test(c.textContent || ""));
+    const lbls = cells.filter(c => !/\d[\d,]*\.\d{2}/.test(c.textContent || "") && (c.textContent || "").trim());
+    const row = t.querySelector("tr");
+    if (!nums.length || !row) return;
+    const txtW = c => {
+      const rg = document.createRange();
+      rg.selectNodeContents(c);
+      return rg.getBoundingClientRect().width;
+    };
+    let numMax = 0;
+    nums.forEach(c => { numMax = Math.max(numMax, txtW(c)); });
+    let lblMax = 0;
+    lbls.forEach(c => { lblMax = Math.max(lblMax, txtW(c)); });
+    const tableW = t.getBoundingClientRect().width;
+    const lblW = Math.min(Math.round(tableW - numMax - 40), Math.ceil(lblMax) + 26);
+    const numW = Math.max(Math.ceil(numMax) + 40, Math.round(tableW - lblW));
+    Array.from(row.children).forEach(c => {
+      const isNum = /\d[\d,]*\.\d{2}/.test(c.textContent || "");
+      const w = isNum ? numW : lblW;
+      const prev = c.style.getPropertyValue("width");
+      c.style.setProperty("width", w + "px", "important");
+      restores.push(() => {
+        if (prev) c.style.setProperty("width", prev); else c.style.removeProperty("width");
+      });
+    });
+    lbls.forEach(c => {
+      const ta0 = c.style.getPropertyValue("text-align");
+      const pr0 = c.style.getPropertyValue("padding-right");
+      c.style.setProperty("text-align", "right", "important");
+      c.style.setProperty("padding-right", "12px", "important");
+      restores.push(() => {
+        if (ta0) c.style.setProperty("text-align", ta0); else c.style.removeProperty("text-align");
+        if (pr0) c.style.setProperty("padding-right", pr0); else c.style.removeProperty("padding-right");
+      });
+    });
+    nums.forEach(c => {
+      const pl = c.style.getPropertyValue("padding-left");
+      const pr = c.style.getPropertyValue("padding-right");
+      const ta = c.style.getPropertyValue("text-align");
+      c.style.setProperty("padding-left", "16px", "important");
+      c.style.setProperty("padding-right", "16px", "important");
+      c.style.setProperty("text-align", "right", "important");
+      restores.push(() => {
+        if (pl) c.style.setProperty("padding-left", pl); else c.style.removeProperty("padding-left");
+        if (pr) c.style.setProperty("padding-right", pr); else c.style.removeProperty("padding-right");
+        if (ta) c.style.setProperty("text-align", ta); else c.style.removeProperty("text-align");
+      });
+    });
+  });
+  return () => restores.forEach(f => f());
+}
 function fitTablesWidth(el, availPx) {
   const prev = el.style.getPropertyValue("--pdf-fs");
   const tables = Array.prototype.slice.call(el.querySelectorAll("table"));
@@ -8435,8 +8528,9 @@ const PRINT_TYPE_SCALE = [12, 13, 14.5, 16, 18.5, 22];
 /* تقرير الشركاء عنده ٧ أعمدة بأرقام طويلة — نفس عائلة الخط وبولد، بس سلّم
    أصغر شوية عشان الأعمدة ماتفرّدش وتتقص على ورق A4 */
 const PRINT_TYPE_SCALE_WIDE = [10.5, 11.5, 12.5, 14, 16, 19];
-function normalizePrintType(root, table) {
+function normalizePrintType(root, table, factor) {
   const SCALE = table || PRINT_TYPE_SCALE;
+  const mult = factor || 1;
   const saved = [];
   const els = [root].concat(Array.prototype.slice.call(root.querySelectorAll("*")));
   els.forEach(e => {
@@ -8450,7 +8544,7 @@ function normalizePrintType(root, table) {
     saved.push([e, e.getAttribute("style")]);
     e.style.setProperty("font-family", "'IBM Plex Sans Arabic', sans-serif", "important");
     e.style.setProperty("font-weight", "700", "important");
-    e.style.setProperty("font-size", best + "px", "important");
+    e.style.setProperty("font-size", Math.round(best * mult * 10) / 10 + "px", "important");
   });
   return () => saved.forEach(pair => {
     if (pair[1] == null) pair[0].removeAttribute("style");else pair[0].setAttribute("style", pair[1]);
@@ -8504,13 +8598,42 @@ function whitewashPrint(root) {
     if (pair[1] == null) pair[0].removeAttribute("style");else pair[0].setAttribute("style", pair[1]);
   });
 }
+/* 8.29: اتجاه الورقة يتحدد من شكل الجدول نفسه — مش إعداد ولا قيمة ثابتة.
+   جدول عريض بأعمدة كتير (الأداء الشهري) = أفقي، وجدول طويل ضيق = عمودي. */
+function autoLandFor(el) {
+  /* 8.29: الاتجاه من شكل الجدول نفسه (عدد الأعمدة + نسبة عرضه لطوله)،
+     مش من صندوق العنصر — العنصر عرضه محدود بحاوية العرض فبيقلب النسبة. */
+  let cols = 0;
+  let tw = 0;
+  let th = 0;
+  Array.prototype.slice.call(el.querySelectorAll("table")).forEach(t => {
+    Array.prototype.slice.call(t.querySelectorAll("tr")).forEach(r => {
+      let c = 0;
+      Array.prototype.slice.call(r.children).forEach(cell => {
+        c += cell.colSpan || 1;
+      });
+      if (c > cols) cols = c;
+    });
+    tw = Math.max(tw, t.scrollWidth);
+    th = Math.max(th, t.scrollHeight);
+  });
+  const aspect = tw / Math.max(1, th);
+  if (cols >= 7) return true;
+  if (cols >= 5) return aspect > 1.3;
+  if (cols >= 1) return aspect > 1.8;
+  return aspect > 1.4;
+}
 async function exportStatementPdf({
   targetId,
   fileName,
   companyName,
   title,
-  orientation
+  orientation,
+  fontFactor,
+  attempt
 }) {
+  const ff = fontFactor || 1;
+  const att = attempt || 0;
   const el = document.getElementById(targetId);
   if (!el) {
     alert("لا توجد قائمة معروضة لتصديرها. افتح القائمة المطلوبة أولاً.");
@@ -8518,12 +8641,14 @@ async function exportStatementPdf({
   }
   await loadScript("vendor/html2canvas.min.js");
   await loadScript("vendor/jspdf.umd.min.js");
-  /* 8.27: المركز المالي طولي دايمًا */
-  const land = targetId === "print-balance" ? false : orientation === "landscape";
+  /* 8.29: الاتجاه أوتوماتيك من شكل الجدول (عدد الأعمدة + نسبة العرض للارتفاع) */
+  const land = autoLandFor(el);
+  /* عرض الورقة بالسنتيمتر محوّل لپيكسل — مساحة التصوير ما تعديش الورقة */
+  const pageCapPx = Math.round(((land ? 297 : 210) - 14) * 96 / 25.4);
   const narrow = targetId === "print-balance";
   el.classList.add(land ? "export-land" : "export-wide");
   if (narrow) el.classList.add("export-narrow");
-  const restoreType = normalizePrintType(el, targetId === "print-partners" ? PRINT_TYPE_SCALE_WIDE : null);
+  const restoreType = normalizePrintType(el, targetId === "print-partners" ? PRINT_TYPE_SCALE_WIDE : null, ff);
   const restoreWhite = targetId === "print-balance" ? whitewashPrint(el) : () => {};
   const restoreBands = bandRows(el);
   try {
@@ -8570,6 +8695,13 @@ async function exportStatementPdf({
         if (c.style.whiteSpace) return;
         c.style.setProperty("white-space", "nowrap", "important");
         c.dataset.nw = "1";
+        /* 8.29: عمود الأرقام ياخد مساحة كافية حوالين الرقم — الأعمدة الفاضية
+           تتضيق والمساحة تروح للرقم نفسه بدل ما يتزنق. */
+        if (/\d[\d,]*\.\d{2}/.test(c.textContent || "")) {
+          const need = Math.ceil(c.scrollWidth) + 14;
+          c.style.setProperty("min-width", need + "px", "important");
+          c.dataset.mw = "1";
+        }
       });
       tableW = Math.max(tableW, t.scrollWidth);
       tblRestore.push(() => {
@@ -8579,11 +8711,45 @@ async function exportStatementPdf({
           c.style.removeProperty("white-space");
           delete c.dataset.nw;
         });
+        t.querySelectorAll("td[data-mw],th[data-mw]").forEach(c => {
+          c.style.removeProperty("min-width");
+          delete c.dataset.mw;
+        });
       });
     });
-    if (tableW > el.offsetWidth + 2) {
-      el.style.setProperty("width", tableW + 6 + "px", "important");
+    /* 8.29: عمود الأرقام ميتفرّدش على الفاضي — عرض مساحة التصدير يبقى على قد
+       أوسع جدول بمحتواه الفعلي، والـPDF بيكبّر المحتوى لعرض الصفحة بعد كده،
+       فالمساحة الزايدة تروح لصالح خط أكبر بدل فراغ جوه الأعمدة. */
+    /* 8.29: ضبط عرض مساحة التصدير على محتوى الجداول — للتقارير الجدولية المفردة.
+       لوحة القيادة (كروت + جدول) والمركز المالي (عمودين) ليهم تخطيط خاص. */
+    const shrinkable = targetId === "print-income" || targetId === "print-equity" || targetId === "print-partners";
+    let restoreElW = () => {};
+    if (tableW > 0 && shrinkable) {
+      /* عرض العنصر = اتحاد محتواه الفعلي (مش عرض الجدول الواحد — المركز المالي
+         عمودين جانب بعض). الأعمدة بقت على قد محتواها، فالفراغ بيروح. */
+      const u0 = el.getBoundingClientRect();
+      let uL = u0.right, uR = u0.left;
+      el.querySelectorAll("table").forEach(t => {
+        const r = t.getBoundingClientRect();
+        if (r.width > 0) {
+          if (r.left < uL) uL = r.left;
+          if (r.right > uR) uR = r.right;
+        }
+      });
+      /* 8.29: العرض ما يعديش عرض الورقة — كده مساحة التصوير على قد الصفحة
+         بالظبط والمقياس ١:١ (الخط ما يتصغّرش من غير داعي)، وقياس امتلاء
+         الصفحة يبقى حقيقي بدل ما يتقاس على كانفس أعرض من الورقة. */
+      const uw = uR > uL ? Math.ceil(uR - uL) + 8 : Math.ceil(el.offsetWidth);
+      const prevW = el.style.getPropertyValue("width");
+      const prevMW = el.style.getPropertyValue("max-width");
+      el.style.setProperty("width", uw + "px", "important");
       el.style.setProperty("max-width", "none", "important");
+      /* 8.29: لازم العرض المظبوط يرجع زي ما كان — من غيره أي محاولة تانية
+         (تكبير خط / توزيع صفوف) بتقيس على عرض قديم فتطلع مصغّرة. */
+      restoreElW = () => {
+        if (prevW) el.style.setProperty("width", prevW); else el.style.removeProperty("width");
+        if (prevMW) el.style.setProperty("max-width", prevMW); else el.style.removeProperty("max-width");
+      };
       await new Promise(r => setTimeout(r, 60));
     } else {
       tblRestore.forEach(f => f());
@@ -8602,7 +8768,10 @@ async function exportStatementPdf({
     const fullW = Math.max(el.scrollWidth, el.offsetWidth, box2.width, Math.ceil(maxR2 - minL2));
     // الألوان بتتهدّى وقت التصوير بس، وبترجع زي ما كانت بعده
     const restoreCalm = calmPdfColors(el);
+    /* 8.29: الجدول يتظبط على عرض الورقة (مش على عرضه الطبيعي) — كده مساحة
+       التصوير على قد الصفحة والمقياس ١:١، والخط بيطلع بأكبر حجم يدخل. */
     const restoreFit = fitTablesWidth(el, fullW - 2);
+    const restoreBal = targetId === "print-balance" ? tightenBalance(el) : () => {};
     let canvas;
     let balanceRows = null;
     let safeCutsNow = null;
@@ -8619,6 +8788,8 @@ async function exportStatementPdf({
       safeCutsNow = computeSafeCuts(el, canvas);
       if (targetId === "print-balance") balanceRows = collectBalanceRows(el, canvas);
     } finally {
+      restoreElW();
+      restoreBal();
       restoreFit();
       restoreCalm();
       restoreType();
@@ -8642,9 +8813,41 @@ async function exportStatementPdf({
       const done = await addTwoColumnPages(pdf, canvas, balanceRows, contImg, land, foot, 0.85, 1);
       if (!done) await addCanvasPages(pdf, canvas, contImg, land, true, foot, 0.8, safeCuts, 0.85, true);
     } else {
-      await addCanvasPages(pdf, canvas, contImg, land, true, foot, targetId === "print-home" ? 0.8 : DEFAULT_FIT_MIN, safeCuts, 1, false);
+      /* ارتفاع العنوان في الكانفس — عشان الجدول يتوسّط تحته بدل ما يتحرك كله */
+      let headerPx = 0;
+      if (targetId === "print-partners" || targetId === "print-equity") {
+        const firstTbl = el.querySelector("table");
+        if (firstTbl) {
+          const hb = firstTbl.getBoundingClientRect().top - box2.top;
+          if (hb > 8) headerPx = Math.round(hb * 2);
+        }
+      }
+      await addCanvasPages(pdf, canvas, contImg, land, true, foot, targetId === "print-home" ? 0.8 : DEFAULT_FIT_MIN, safeCuts, 1, false, headerPx);
     }
-    return pdfToFile(pdf, fileName);
+    /* 8.29: لو المحتوى طلع صفحة واحدة نصها فاضي، بنكبّر الخط ونعيد التصدير
+       (لحد ١.٥×) — الصفحة تبقى محتوية والخط أوضح. لو التكبير خلّى المستند
+       يحتاج صفحتين، بنرجع للنسخة اللي دخلت في صفحة. */
+    const pw = land ? 297 : 210;
+    const ph = land ? 210 : 297;
+    const usedMm = canvas.height * (pw - 14) / canvas.width;
+    const fill = usedMm / (ph - 14);
+    const pagesNow = pdf.getNumberOfPages();
+    if (pagesNow === 1 && att < 3 && targetId !== "print-balance" && targetId !== "print-home") {
+      /* 8.29: مفيش توزيع صفوف — الصفوف تفضل مضغوطة زي الطبيعي. الصفحة القصيرة
+         بتتوسّط رأسيًا في addCanvasPages، والخط بيكبر لو فيه مساحة أفقية. */
+
+      const cwCss = canvas.width / 2;
+      if (fill < 0.62 && ff < 1.5 && cwCss <= pageCapPx * 1.25) {
+        const bigger = await exportStatementPdf({
+          targetId, fileName, companyName, title, orientation,
+          fontFactor: Math.min(1.5, ff * 1.22), attempt: att + 1
+        });
+        if (bigger && (bigger.pages || 9) <= 1) return bigger;
+      }
+    }
+    const outFile = pdfToFile(pdf, fileName);
+    if (outFile) { outFile.pages = pagesNow; outFile.fill = fill; }
+    return outFile;
   } finally {
     el.classList.remove("export-wide");
     el.classList.remove("export-land");
