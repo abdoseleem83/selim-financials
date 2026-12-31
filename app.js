@@ -2641,7 +2641,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.27";
+const APP_VERSION = "8.28";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -8459,6 +8459,34 @@ function normalizePrintType(root, table) {
 /* 8.27: المركز المالي على ورق أبيض بالكامل — الصناديق ورؤوس الأقسام والفواصل
    من غير أي تعبئة لونية، النص أسود، والخطوط الفاصلة بس هي اللي بتفضل باينة.
    (توفير حبر + أوضح في الطبع) */
+/* 8.28: رؤوس الحسابات وسطور الإجماليات في كل التقارير تاخد خلفية فاتحة هادية
+   (#E9EFF7) عشان العين تلقطها على طول. الرأس = سطر من غير أرقام، والإجمالي =
+   أي سطر فيه «إجمالي/الإجمالي/صافي». */
+function bandRows(root) {
+  const saved = [];
+  const save = el => saved.push([el, el.getAttribute("style")]);
+  Array.prototype.slice.call(root.querySelectorAll("tr")).forEach(tr => {
+    const txt = (tr.innerText || "").replace(/\s+/g, " ").trim();
+    if (!txt) return;
+    const hasNum = /\d[\d,]*\.\d{2}/.test(txt);
+    if (hasNum && !/إجمالي|الإجمالي|صافي/.test(txt)) return;
+    save(tr);
+    tr.style.setProperty("background-color", "#E9EFF7", "important");
+    tr.style.setProperty("color", "#000000", "important");
+    Array.prototype.slice.call(tr.children).forEach(c => {
+      save(c);
+      c.style.setProperty("background-color", "transparent", "important");
+      c.style.setProperty("color", "#000000", "important");
+      Array.prototype.slice.call(c.querySelectorAll("*")).forEach(g => {
+        save(g);
+        g.style.setProperty("color", "#000000", "important");
+      });
+    });
+  });
+  return () => saved.forEach(pair => {
+    if (pair[1] == null) pair[0].removeAttribute("style");else pair[0].setAttribute("style", pair[1]);
+  });
+}
 function whitewashPrint(root) {
   const saved = [];
   const els = [root].concat(Array.prototype.slice.call(root.querySelectorAll("*")));
@@ -8497,6 +8525,7 @@ async function exportStatementPdf({
   if (narrow) el.classList.add("export-narrow");
   const restoreType = normalizePrintType(el, targetId === "print-partners" ? PRINT_TYPE_SCALE_WIDE : null);
   const restoreWhite = targetId === "print-balance" ? whitewashPrint(el) : () => {};
+  const restoreBands = bandRows(el);
   try {
     await new Promise(r => setTimeout(r, 90));
     // لازم نقيس العرض الحقيقي للمحتوى مش عرض العنصر: لو الأرقام طويلة (شركة
@@ -8595,6 +8624,7 @@ async function exportStatementPdf({
       restoreType();
       unclip();
       tblRestore.forEach(f => f());
+      restoreBands();
       restoreWhite();
     }
     const jsPDF = window.jspdf.jsPDF;
