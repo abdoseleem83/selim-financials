@@ -129,6 +129,35 @@ function equityBucketOf(r) {
   return "capital";
 }
 
+/* هل أرباح الفترة مقفّلة على جاري الشركاء؟
+ *
+ * برامج الحسابات كتير بتعمل قيد إقفال/توزيع بتحوّل ربح الفترة على جاري الشركاء،
+ * لكن ميزان المراجعة بيفضل شايل حركة الأرباح والخسائر زي ما هي. ساعتها الربح
+ * موجود مرتين في حقوق الملكية: مرة كربح فترة، ومرة جوه رصيد جاري الشركاء —
+ * وحقوق الملكية تطلع أكبر من الحقيقة بفرق = الربح بالظبط، والميزانية ما تتزنش.
+ *
+ * الكشف من الميزان نفسه من غير أي إعداد يدوي: حركة جاري الشركاء خلال السنة
+ * (رصيد آخر المدة − رصيد أول المدة) بتتقارن بربح السنة. لو الاتنين متساويين في
+ * حدود 1% (وبحد أدنى 1000 جنيه) يبقى الربح اتحوّل على الجاري ومش بنضيفه تاني.
+ * بيرجّع الأرقام اللي اتقارنت عشان تتعرض للمستخدم بدل ما القرار يبقى صندوق أسود. */
+function profitClosedInPartners(periodRows, equityAccountRows, ytdProfit, hasOpening) {
+  const r2 = n => Math.round(n * 100) / 100;
+  const partners = (equityAccountRows || []).filter(r => equityBucketOf(r) === "partners");
+  const end = r2(partners.reduce((s, r) => s + r.amount, 0));
+  if (!hasOpening) return { closed: false, end, open: null, move: null, tol: null };
+  let open = 0;
+  (periodRows || []).forEach(r => {
+    if (r.category !== "equity" || equityBucketOf(r) !== "partners") return;
+    open += -(r.opening || 0); // الرصيد الافتتاحي مخزّن بإشارة: موجب = مدين
+  });
+  open = r2(open);
+  const move = r2(end - open);
+  const profit = Number(ytdProfit) || 0;
+  const tol = Math.max(1000, Math.abs(profit) * 0.01);
+  const closed = Math.abs(profit) > 0 && Math.abs(move - profit) <= tol;
+  return { closed, end, open, move, tol };
+}
+
 // الأرقام في ملفات الإكسل العربية بتيجي بأشكال كتير: أرقام هندية (٠١٢٣ / ۰۱۲۳)،
 // فواصل آلاف عربية (٬)، وسالب متكتب بين قوسين (1,234) زي تقارير المحاسبة.
 // لو ما نظّفناش ده، parseFloat بيرجّع NaN والقيمة بتتحوّل صفر من غير أي تحذير — يعني بيانات ضايعة بصمت.
@@ -2491,7 +2520,9 @@ const FONTS = `
 .export-land .v12bs td, .export-land .v12bs th { padding: 2px 7px !important; line-height: 1.25 !important; font-size: 18px !important; }
 /* 8.24: المركز المالي بيتطبع أضيق من عرض الورقة شوية (٨٥٪) ومتمركز، عشان
    الأعمدة تبان ملمومة مش مفرودة، والخط يبقى أكبر على الورق */
-.export-land.export-narrow { width: 1120px !important; }
+/* 8.27: المركز المالي بقى طولي (رأي أستاذ عبد الخالق) — العرض 900px
+   وبيتطبع على 85% من عرض الورقة، فالخط يطلع أكبر مما كان في الأفقي */
+.export-narrow { width: 900px !important; max-width: none !important; }
 .export-land .bsbox { margin: 3px 6px !important; }
 .export-land th { font-weight: 700 !important; }
 .export-land td span, .export-land th span { font-size: inherit !important; }
@@ -2610,7 +2641,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.26";
+const APP_VERSION = "8.27";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -8278,25 +8309,95 @@ async function addTwoColumnPages(pdf, canvas, rows, contImg, land, foot, widthFr
   const footMm = foot ? usableW * foot.ratio + 2 : 0;
   const availFirst = pageH - margin * 2 - footMm;
   const availCont = pageH - margin * 2 - contHeaderMm - footMm;
-  const cutAt = (list, limit) => {
+  /* 8.27: القص لازم يقع على سطر فاضي فعلاً في الصورة، مش بس على حساب
+     ارتفاع الصف من الـDOM. قياس الـDOM والكانفس ممكن يفرقوا بكام بكسل
+     (خطوط/عرض مختلف)، وده كان بيخلي رقم الصف يروح للصفحة اللي بعدها.
+     بعد ما نلاقي حد الصف بنبص على البكسلات حواليه وننزل لأقرب سطر أبيض. */
+  const isLightRow = (ctx, y, x0, x1) => {
+    try {
+      const row = ctx.getImageData(x0, y, Math.max(1, x1 - x0), 1).data;
+      for (let i = 0; i < row.length; i += 4) {
+        if (row[i] < 236 || row[i + 1] < 232 || row[i + 2] < 224) return false;
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+  const snapToBlank = (y, x0, x1) => {
+    const ctx = canvas.getContext("2d");
+    for (let d = 0; d <= 8; d++) {
+      if (y - d > 0 && isLightRow(ctx, y - d, x0, x1)) return y - d;
+    }
+    for (let d = 1; d <= 8; d++) {
+      if (y + d < canvas.height && isLightRow(ctx, y + d, x0, x1)) return y + d;
+    }
+    return Math.max(0, y - 2);
+  };
+  const cutAt = (list, limit, x0, x1) => {
     let best = -1;
     for (let i = list.length - 1; i >= 0; i--) {
       if (list[i].bottom <= limit) { best = list[i].bottom; break; }
     }
-    return best;
+    return best > 0 ? snapToBlank(best, x0, x1) : best;
   };
+  /* 8.27: تخطيط الصفحات الأول (من غير رسم) عشان نقدر نجرّب أكتر من مقياس.
+     لو آخر صفحة طالعة شبه فاضية (زي صفحة فيها سطر الإجمالي بس) بنصغّر شوية
+     لحد ما تدخل في عدد صفحات أقل — بشرط الخط يفضل مقروء (fitMin). */
+  const planAt = mmPx => {
+    const out = [];
+    let dR = headerBottom, dL = headerBottom, guard = 0;
+    const capFirst = availFirst / mmPx;
+    const capCont = availCont / mmPx;
+    while ((dR < lastR || dL < lastL) && guard++ < 40) {
+      const capPx = out.length === 0 ? capFirst : capCont;
+      const room = capPx - (out.length === 0 ? headerBottom : 0);
+      if (room <= 0) break;
+      const cR = dR < lastR ? cutAt(R, dR + room, xR.x0, xR.x1) : dR;
+      const cL = dL < lastL ? cutAt(L, dL + room, xL.x0, xL.x1) : dL;
+      if (cR <= dR && cL <= dL) break;
+      out.push({ cutR: Math.max(cR, dR), cutL: Math.max(cL, dL), fill: Math.max(cR - dR, cL - dL) + (out.length === 0 ? headerBottom : 0), cap: capPx });
+      dR = Math.max(cR, dR);
+      dL = Math.max(cL, dL);
+    }
+    return out;
+  };
+  const floor = 0.8; /* الخط مينفعش يقل عن كده في المركز المالي */
+  let useScale = scale || 1;
+  let plan = planAt(drawW * useScale / canvas.width);
+  const lastP = plan[plan.length - 1];
+  if (plan.length > 1 && lastP && lastP.fill < lastP.cap * 0.5) {
+    for (let s = Math.round((useScale - 0.02) * 100) / 100; s >= floor; s = Math.round((s - 0.02) * 100) / 100) {
+      const p = planAt(drawW * s / canvas.width);
+      if (p.length < plan.length) {
+        useScale = s;
+        plan = p;
+      }
+    }
+  }
+  const mmPerPxUsed = drawW * useScale / canvas.width;
   const pageNums = [];
-  let doneR = headerBottom, doneL = headerBottom, pageNo = 1;
-  const xOffMm = (usableW - drawW) / 2;
-  const pxToMm = px => px * mmPerPx;
-  while ((doneR < lastR || doneL < lastL) && pageNo <= 40) {
-    if (pageNo > 1) pdf.addPage("a4", land ? "landscape" : "portrait");
-    const availMm = pageNo === 1 ? availFirst : availCont;
-    const capPx = availMm / mmPerPx;
-    const topMm = pageNo === 1 ? margin : margin + contHeaderMm;
-    if (pageNo > 1 && contImg) pdf.addImage(contImg, "JPEG", margin, margin, usableW, contHeaderMm - 1.5);
+  const xOffMm = (usableW - drawW * useScale) / 2;
+  const pxToMm = px => px * mmPerPxUsed;
+  const drawCol = (x0, x1, from, to, yMm) => {
+    if (to <= from) return;
+    const w = x1 - x0;
+    const slice = document.createElement("canvas");
+    slice.width = w;
+    slice.height = to - from;
+    const sctx = slice.getContext("2d");
+    sctx.fillStyle = "#FFFFFF";
+    sctx.fillRect(0, 0, w, to - from);
+    sctx.drawImage(canvas, x0, from, w, to - from, 0, 0, w, to - from);
+    pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + xOffMm + pxToMm(x0), yMm, pxToMm(w), pxToMm(to - from));
+  };
+  let prevR = headerBottom, prevL = headerBottom;
+  plan.forEach((pg, idx) => {
+    if (idx > 0) pdf.addPage("a4", land ? "landscape" : "portrait");
+    const topMm = idx === 0 ? margin : margin + contHeaderMm;
+    if (idx > 0 && contImg) pdf.addImage(contImg, "JPEG", margin, margin, usableW, contHeaderMm - 1.5);
     let yMm = topMm;
-    if (pageNo === 1 && headerBottom > 0) {
+    if (idx === 0 && headerBottom > 0) {
       const slice = document.createElement("canvas");
       slice.width = canvas.width;
       slice.height = headerBottom;
@@ -8304,34 +8405,15 @@ async function addTwoColumnPages(pdf, canvas, rows, contImg, land, foot, widthFr
       sctx.fillStyle = "#FFFFFF";
       sctx.fillRect(0, 0, slice.width, slice.height);
       sctx.drawImage(canvas, 0, 0, canvas.width, headerBottom, 0, 0, canvas.width, headerBottom);
-      pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + xOffMm, yMm, drawW, pxToMm(headerBottom));
+      pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + (usableW - drawW * useScale) / 2, yMm, drawW * useScale, pxToMm(headerBottom));
       yMm += pxToMm(headerBottom);
     }
-    const room = capPx - (pageNo === 1 ? headerBottom : 0);
-    let cutR = doneR < lastR ? cutAt(R, doneR + room) : doneR;
-    let cutL = doneL < lastL ? cutAt(L, doneL + room) : doneL;
-    if (cutR < doneR) cutR = doneR;
-    if (cutL < doneL) cutL = doneL;
-    if (cutR <= doneR && cutL <= doneL) break; // مفيش صف بيدخل — نتوقف بدل ما نقطع صف
-    const drawCol = (x0, x1, from, to) => {
-      if (to <= from) return;
-      const w = x1 - x0;
-      const slice = document.createElement("canvas");
-      slice.width = w;
-      slice.height = to - from;
-      const sctx = slice.getContext("2d");
-      sctx.fillStyle = "#FFFFFF";
-      sctx.fillRect(0, 0, w, to - from);
-      sctx.drawImage(canvas, x0, from, w, to - from, 0, 0, w, to - from);
-      pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + xOffMm + pxToMm(x0), yMm, pxToMm(w), pxToMm(to - from));
-    };
-    drawCol(xR.x0, xR.x1, doneR, cutR);
-    drawCol(xL.x0, xL.x1, doneL, cutL);
+    drawCol(xR.x0, xR.x1, prevR, pg.cutR, yMm);
+    drawCol(xL.x0, xL.x1, prevL, pg.cutL, yMm);
     pageNums.push(pdf.internal.getCurrentPageInfo().pageNumber);
-    doneR = cutR;
-    doneL = cutL;
-    pageNo += 1;
-  }
+    prevR = pg.cutR;
+    prevL = pg.cutL;
+  });
   if (foot && pageNums.length) {
     const total = pageNums.length;
     const back = pdf.internal.getNumberOfPages();
@@ -8347,6 +8429,53 @@ async function addTwoColumnPages(pdf, canvas, rows, contImg, land, foot, widthFr
   return pageNums.length;
 }
 
+/* 8.27: توحيد خط كل التقارير — نفس عائلة الخط، نفس سلّم المقاسات، والنص كله بولد.
+   بنطبّقها وقت التصدير بس (على العنصر نفسه) وبعدين بنرجّع الأنماط زي ما كانت. */
+const PRINT_TYPE_SCALE = [12, 13, 14.5, 16, 18.5, 22];
+/* تقرير الشركاء عنده ٧ أعمدة بأرقام طويلة — نفس عائلة الخط وبولد، بس سلّم
+   أصغر شوية عشان الأعمدة ماتفرّدش وتتقص على ورق A4 */
+const PRINT_TYPE_SCALE_WIDE = [10.5, 11.5, 12.5, 14, 16, 19];
+function normalizePrintType(root, table) {
+  const SCALE = table || PRINT_TYPE_SCALE;
+  const saved = [];
+  const els = [root].concat(Array.prototype.slice.call(root.querySelectorAll("*")));
+  els.forEach(e => {
+    if (e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "CANVAS") return;
+    const cs = window.getComputedStyle(e);
+    const fs = parseFloat(cs.fontSize) || 12;
+    let best = SCALE[0];
+    SCALE.forEach(v => {
+      if (Math.abs(v - fs) < Math.abs(best - fs)) best = v;
+    });
+    saved.push([e, e.getAttribute("style")]);
+    e.style.setProperty("font-family", "'IBM Plex Sans Arabic', sans-serif", "important");
+    e.style.setProperty("font-weight", "700", "important");
+    e.style.setProperty("font-size", best + "px", "important");
+  });
+  return () => saved.forEach(pair => {
+    if (pair[1] == null) pair[0].removeAttribute("style");else pair[0].setAttribute("style", pair[1]);
+  });
+}
+/* 8.27: المركز المالي على ورق أبيض بالكامل — الصناديق ورؤوس الأقسام والفواصل
+   من غير أي تعبئة لونية، النص أسود، والخطوط الفاصلة بس هي اللي بتفضل باينة.
+   (توفير حبر + أوضح في الطبع) */
+function whitewashPrint(root) {
+  const saved = [];
+  const els = [root].concat(Array.prototype.slice.call(root.querySelectorAll("*")));
+  els.forEach(e => {
+    if (e.tagName === "IMG" || e.tagName === "CANVAS" || e.tagName === "INPUT") return;
+    const cls = e.className && e.className.toString ? e.className.toString() : "";
+    if (cls.indexOf("stmt-watermark") >= 0) return;
+    saved.push([e, e.getAttribute("style")]);
+    if (e === root) e.style.setProperty("background-color", "#FFFFFF", "important");else e.style.setProperty("background-color", "transparent", "important");
+    e.style.setProperty("background-image", "none", "important");
+    e.style.setProperty("box-shadow", "none", "important");
+    e.style.setProperty("color", "#000000", "important");
+  });
+  return () => saved.forEach(pair => {
+    if (pair[1] == null) pair[0].removeAttribute("style");else pair[0].setAttribute("style", pair[1]);
+  });
+}
 async function exportStatementPdf({
   targetId,
   fileName,
@@ -8361,16 +8490,87 @@ async function exportStatementPdf({
   }
   await loadScript("vendor/html2canvas.min.js");
   await loadScript("vendor/jspdf.umd.min.js");
-  const land = orientation === "landscape";
+  /* 8.27: المركز المالي طولي دايمًا */
+  const land = targetId === "print-balance" ? false : orientation === "landscape";
   const narrow = targetId === "print-balance";
   el.classList.add(land ? "export-land" : "export-wide");
   if (narrow) el.classList.add("export-narrow");
+  const restoreType = normalizePrintType(el, targetId === "print-partners" ? PRINT_TYPE_SCALE_WIDE : null);
+  const restoreWhite = targetId === "print-balance" ? whitewashPrint(el) : () => {};
   try {
     await new Promise(r => setTimeout(r, 90));
     // لازم نقيس العرض الحقيقي للمحتوى مش عرض العنصر: لو الأرقام طويلة (شركة
     // أرقامها بعشرات الملايين) الجدول بيتجاوز الـ900px، وhtml2canvas بياخد عرض
     // العنصر بس فالزيادة بتتقص — أرقام مأكولة من الشمال في المستند الرسمي.
-    const fullW = Math.max(el.scrollWidth, el.offsetWidth, el.getBoundingClientRect().width);
+    /* 8.27: في RTL الجدول الواسع بيتعدى حد العنصر من الشمال، وhtml2canvas
+       بيقص على عرض العنصر — فتطلع الأرقام مقطوعة. بنقيس اتحاد حدود كل
+       العناصر جوه التقارير ونوسّع التصوير عليه. */
+    const box = el.getBoundingClientRect();
+    let minL = box.left, maxR = box.right;
+    el.querySelectorAll("*").forEach(n => {
+      const r = n.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        if (r.left < minL) minL = r.left;
+        if (r.right > maxR) maxR = r.right;
+      }
+    });
+    /* 8.27: أي أب بـ overflow:hidden بيقص الجدول الواسع قبل التصوير أصلاً —
+       بنفتحه وقت التصوير بس وبعدين نرجّعه. */
+    const clipFix = [];
+    let anc = el.parentElement;
+    while (anc && anc !== document.body) {
+      const cs = window.getComputedStyle(anc);
+      if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+        clipFix.push([anc, anc.getAttribute("style")]);
+        anc.style.setProperty("overflow", "visible", "important");
+      }
+      anc = anc.parentElement;
+    }
+    const unclip = () => clipFix.forEach(pair => {
+      if (pair[1] == null) pair[0].removeAttribute("style");else pair[0].setAttribute("style", pair[1]);
+    });
+    /* 8.27: لو جدول التقارير أعرض من مساحة التصدير، بنوسّع مساحة التصدير نفسها
+       لعرض الجدول قبل التصوير (والـPDF بيصغّرها للصفحة بعدين) بدل ما الشمال يتقص. */
+    let tableW = 0;
+    const tblRestore = [];
+    el.querySelectorAll("table").forEach(t => {
+      const sw = t.style.width, sl = t.style.tableLayout;
+      t.style.setProperty("width", "auto", "important");
+      t.style.setProperty("table-layout", "auto", "important");
+      t.querySelectorAll("td,th").forEach(c => {
+        if (c.style.whiteSpace) return;
+        c.style.setProperty("white-space", "nowrap", "important");
+        c.dataset.nw = "1";
+      });
+      tableW = Math.max(tableW, t.scrollWidth);
+      tblRestore.push(() => {
+        t.style.width = sw;
+        t.style.tableLayout = sl;
+        t.querySelectorAll("td[data-nw],th[data-nw]").forEach(c => {
+          c.style.removeProperty("white-space");
+          delete c.dataset.nw;
+        });
+      });
+    });
+    if (tableW > el.offsetWidth + 2) {
+      el.style.setProperty("width", tableW + 6 + "px", "important");
+      el.style.setProperty("max-width", "none", "important");
+      await new Promise(r => setTimeout(r, 60));
+    } else {
+      tblRestore.forEach(f => f());
+    }
+    /* بعد التوسيع لازم نعيد القياس — الحد الشمال للعنصر بيتحرك */
+    const box2 = el.getBoundingClientRect();
+    let minL2 = box2.left, maxR2 = box2.right;
+    el.querySelectorAll("*").forEach(n => {
+      const r = n.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        if (r.left < minL2) minL2 = r.left;
+        if (r.right > maxR2) maxR2 = r.right;
+      }
+    });
+    const overLeft = Math.max(0, Math.ceil(box2.left - minL2));
+    const fullW = Math.max(el.scrollWidth, el.offsetWidth, box2.width, Math.ceil(maxR2 - minL2));
     // الألوان بتتهدّى وقت التصوير بس، وبترجع زي ما كانت بعده
     const restoreCalm = calmPdfColors(el);
     const restoreFit = fitTablesWidth(el, fullW - 2);
@@ -8383,6 +8583,7 @@ async function exportStatementPdf({
         backgroundColor: "#FFFFFF",
         useCORS: true,
         width: Math.ceil(fullW),
+        x: overLeft,
         windowWidth: Math.ceil(fullW)
       });
       /* القياس هنا — والأنماط لسه مطبّقة على العنصر */
@@ -8391,6 +8592,10 @@ async function exportStatementPdf({
     } finally {
       restoreFit();
       restoreCalm();
+      restoreType();
+      unclip();
+      tblRestore.forEach(f => f());
+      restoreWhite();
     }
     const jsPDF = window.jspdf.jsPDF;
     const pdf = new jsPDF({
@@ -8562,7 +8767,7 @@ function ExportBtns({
         fileName: pdfName,
         companyName,
         title: pdfName,
-        orientation: orient === "auto" ? pdfLandscape ? "landscape" : "portrait" : orient
+        orientation: pdfTarget === "print-balance" ? "portrait" : orient === "auto" ? pdfLandscape ? "landscape" : "portrait" : orient
       });
       if (payload) setReady([payload]);
     } catch (e) {
@@ -9721,7 +9926,7 @@ function BalanceSheet({
       amount: 0
     }];
     const capSum = sum(capital);
-    const profitRows = f.profitClosedInPartners ? [{
+    const profitRows = f.profitClosed ? [{
       t: "note",
       text: `ربح الفترة (${fmt(f.netProfit)}) مقفّل على جاري الشركاء — ظاهر كمعلومة بس ومش محسوب في حقوق الملكية تاني`
     }] : [{
@@ -10182,9 +10387,15 @@ function EquityStatement({
   opening,
   setOpening,
   periodLabel,
-  readOnly
+  readOnly,
+  profitClosed
 }) {
   const equityRows = rows.filter(r => r.category === "equity");
+  /* 8.27: لو برنامج المحاسبة قفل ربح السنة على جاري الشركاء، الربح داخل في حركة
+     أرصدة حقوق الملكية. إضافته تاني هنا بتخلي الإجمالي أكبر من المركز المالي
+     بقيمة الربح بالظبط — فبنعرضه كسطر للعلم بس من غير ما نضيفه. */
+  const profitAdd = profitClosed ? 0 : f.netProfit;
+  const profitLabel = "\u0635\u0627\u0641\u064A \u0631\u0628\u062D \u0627\u0644\u0641\u062A\u0631\u0629" + (profitClosed ? " (\u0645\u064F\u0642\u0641\u064E\u0651\u0644 \u0639\u0644\u0649 \u062C\u0627\u0631\u064A \u0627\u0644\u0634\u0631\u0643\u0627\u0621)" : "");
   const closingOf = r => f.val(r);
   const totalOpening = equityRows.reduce((s, r) => s + (opening[r.id] || 0), 0);
   const totalClosing = equityRows.reduce((s, r) => s + closingOf(r), 0);
@@ -10299,7 +10510,7 @@ function EquityStatement({
     style: {
       padding: "6px 4px"
     }
-  }, "\u0635\u0627\u0641\u064A \u0631\u0628\u062D \u0627\u0644\u0641\u062A\u0631\u0629"), /*#__PURE__*/React.createElement("td", {
+  }, profitLabel), /*#__PURE__*/React.createElement("td", {
     style: {
       padding: "6px 4px"
     }
@@ -10309,13 +10520,13 @@ function EquityStatement({
       textAlign: "left",
       direction: "ltr"
     }
-  }, fmt(f.netProfit)), /*#__PURE__*/React.createElement("td", {
+  }, fmt(profitAdd)), /*#__PURE__*/React.createElement("td", {
     style: {
       padding: "6px 4px",
       textAlign: "left",
       direction: "ltr"
     }
-  }, fmt(f.netProfit))), /*#__PURE__*/React.createElement("tr", {
+  }, fmt(profitAdd))), /*#__PURE__*/React.createElement("tr", {
     style: {
       fontWeight: 700,
       borderTop: `2px solid ${INK}`
@@ -10336,13 +10547,13 @@ function EquityStatement({
       direction: "ltr",
       textAlign: "left"
     }
-  }, fmt(totalClosing - totalOpening + f.netProfit)), /*#__PURE__*/React.createElement("td", {
+  }, fmt(totalClosing - totalOpening + profitAdd)), /*#__PURE__*/React.createElement("td", {
     style: {
       padding: "8px 4px",
       direction: "ltr",
       textAlign: "left"
     }
-  }, fmt(totalClosing + f.netProfit)))))));
+  }, fmt(totalClosing + profitAdd)))))));
 }
 
 /* تقرير أرباح وزكاة الشركاء: نصيب الشريك من ربح السنة + جاري الشريك (مسحوبات بالسالب / إضافات بالموجب)
@@ -18046,25 +18257,15 @@ function MainApp({
        الكشف من الميزان نفسه من غير أي إعداد: حركة جاري الشركاء خلال السنة
        (آخر رصيد − رصيد البداية) ≈ ربح السنة. لو الفرق في حدود 1% (وبحد أدنى
        1000 جنيه) يبقى الربح مقفّل، ومش بنضيفه تاني — بس بيظهر كمعلومة. */
-    const partnersRows = (asOf.equityAccountRows || []).filter(r => equityBucketOf(r) === "partners");
-    const partnersEnd = round2(partnersRows.reduce((s, r) => s + r.amount, 0));
-    let partnersOpen = 0;
-    if (asOf.hasOpening) {
-      (per.rows || []).forEach(r => {
-        if (r.category !== "equity" || equityBucketOf(r) !== "partners") return;
-        partnersOpen += -(r.opening || 0); // الرصيد الافتتاحي بإشارة: موجب = مدين
-      });
-    }
-    const partnersMove = asOf.hasOpening ? round2(partnersEnd - partnersOpen) : null;
-    const profitTol = Math.max(1000, Math.abs(ytdProfit) * 0.01);
-    const profitClosedInPartners = partnersMove !== null && Math.abs(ytdProfit) > 0 && Math.abs(partnersMove - ytdProfit) <= profitTol;
-    const totalEquity = asOf.equityAccounts + (profitClosedInPartners ? 0 : ytdProfit) + priorProfit;
+    const closedInfo = profitClosedInPartners(per.rows, asOf.equityAccountRows, ytdProfit, asOf.hasOpening);
+    const profitClosed = closedInfo.closed;
+    const totalEquity = asOf.equityAccounts + (profitClosed ? 0 : ytdProfit) + priorProfit;
     return {
       ...asOf,
       netProfit: ytdProfit,
       priorYearsRetained: priorProfit,
-      profitClosedInPartners,
-      partnersMove,
+      profitClosed,
+      partnersMove: closedInfo.move,
       totalEquity,
       balanceDiff: asOf.totalAssets - (asOf.totalLiab + totalEquity)
     };
@@ -19008,7 +19209,7 @@ function MainApp({
       profit_dist: "print-dist",
       compare: "print-compare"
     }[stmtTab] || null,
-    pdfLandscape: stmtTab === "balance" || stmtTab === "compare" || stmtTab === "home" || stmtTab === "trial" || stmtTab === "debtors_top" || stmtTab === "debtors_compare" || stmtTab === "expense_review" || stmtTab === "branch_income" || stmtTab === "partners" || stmtTab === "fixed_assets",
+    pdfLandscape: stmtTab === "compare" || stmtTab === "home" || stmtTab === "trial" || stmtTab === "debtors_top" || stmtTab === "debtors_compare" || stmtTab === "expense_review" || stmtTab === "branch_income" || stmtTab === "partners" || stmtTab === "fixed_assets",
     buildPdfItems: (which, monthId) => {
       const p = monthId ? sortedPeriods.find(x => x.id === monthId) : activePeriod;
       const mLabel = p ? `${MONTH_NAMES[p.month - 1]} ${p.year}` : "";
@@ -19353,7 +19554,8 @@ function MainApp({
       opening: o
     }),
     periodLabel: monthlyPeriodLabel,
-    readOnly: readOnly
+    readOnly: readOnly,
+    profitClosed: !!(balanceFigures && balanceFigures.profitClosed)
   }), stmtTab === "debtors_top" && /*#__PURE__*/React.createElement(TopDebtorsReport, {
     periods: sortedPeriods,
     year: selectedYear,
