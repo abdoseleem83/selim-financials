@@ -2460,7 +2460,9 @@ const FONTS = `
 /* مهم: مانفرضش font-weight ولا نلغي أوزان العناصر — التصدير كان بيخلّي
    كل الخلايا Bold وبنفس الحجم، فبند عادي وعنوان قسم وصف إجمالي كلهم
    بيبانوا واحد والقائمة بتطلع مسطّحة. بنكبّر الخط بس ونسيب التدرّج زي الشاشة. */
-.export-wide td, .export-wide th { padding: 6px 7px !important; line-height: 1.4 !important; font-size: 20px !important; }
+/* 8.23: صفوف أقصر في تقارير الطول — قائمة الدخل السنوية كانت بتطلع صفحتين
+   الصفحة التانية فيها ٨ سطور بس. بالحشو ده بتدخل في صفحة واحدة بنفس الأرقام. */
+.export-wide td, .export-wide th { padding: 3px 7px !important; line-height: 1.28 !important; font-size: 18px !important; }
 .export-wide th { font-weight: 700 !important; }
 .export-wide td span, .export-wide th span { font-size: inherit !important; }
 .export-wide td:first-child, .export-wide th:first-child { width: 1% !important; white-space: nowrap !important; padding-left: 2px !important; padding-right: 6px !important; }
@@ -2477,8 +2479,20 @@ const FONTS = `
 .export-wide .zk-amount, .export-land .zk-amount { font-weight: 700 !important; text-align: left !important; }
 .export-wide .zk-row, .export-land .zk-row { border-bottom: 1px solid #DCE4EC !important; }
 .export-land { width: 1250px !important; max-width: none !important; }
-.export-land table { width: 100% !important; font-size: 20px !important; table-layout: auto !important; border-collapse: collapse !important; }
-.export-land td, .export-land th { padding: 6px 8px !important; line-height: 1.4 !important; white-space: nowrap !important; font-size: 20px !important; }
+.export-land table { width: 100% !important; font-size: var(--pdf-fs, 18px) !important; table-layout: auto !important; border-collapse: collapse !important; }
+.export-land td, .export-land th { padding: 6px 8px !important; line-height: 1.4 !important; white-space: nowrap !important; font-size: var(--pdf-fs, 18px) !important; }
+/* 8.23: جداول التقارير في الـPDF — الخط بيتصغّر لوحده لحد ما الجدول يدخل في
+   عرض الورقة. قبل كده الجدول كان بيطلع أوسع من الصفحة والعمود اللي على
+   الشمال بيتقطع (الزيادة في RTL بتخرج ناحية الشمال)، فالأرقام تطلع ناقصة. */
+.export-land .tbl-scroll, .export-wide .tbl-scroll { overflow: visible !important; }
+.export-land table.tbl-sticky td, .export-land table.tbl-sticky th { padding: 3px 6px !important; line-height: 1.28 !important; }
+/* 8.23: المركز المالي — صفوف أقصر عشان الورقة تستغل عرضها كله من غير تصغير
+   يخلي الخط مش مقروء */
+.export-land .v12bs td, .export-land .v12bs th { padding: 2px 7px !important; line-height: 1.25 !important; font-size: 18px !important; }
+/* 8.24: المركز المالي بيتطبع أضيق من عرض الورقة شوية (٨٥٪) ومتمركز، عشان
+   الأعمدة تبان ملمومة مش مفرودة، والخط يبقى أكبر على الورق */
+.export-land.export-narrow { width: 1120px !important; }
+.export-land .bsbox { margin: 3px 6px !important; }
 .export-land th { font-weight: 700 !important; }
 .export-land td span, .export-land th span { font-size: inherit !important; }
 .export-land td:first-child, .export-land th:first-child { width: 1% !important; }
@@ -2596,7 +2610,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.22";
+const APP_VERSION = "8.26";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -7762,37 +7776,104 @@ const fitMinOf = it => (it && it.fitMin != null ? it.fitMin : DEFAULT_FIT_MIN);
 // حدود القص الآمنة: نهاية كل صف/كارت داخل المستند بالبكسل على الكانفس.
 // بنستخدمها عشان الصفحة تتقسم بين صفوف كاملة، مش في نص صف.
 function computeSafeCuts(el, canvas) {
+  const none = { cuts: [], majors: [] };
   try {
     const rect = el.getBoundingClientRect();
-    if (!rect.height || !canvas.height) return [];
+    if (!rect.height || !canvas.height) return none;
     const scale = Math.min(canvas.height / rect.height, canvas.width / Math.max(1, rect.width));
     const set = new Set();
-    const add = node => {
+    const majors = new Set();
+    const add = (node, major) => {
       const r = node.getBoundingClientRect();
       if (r.height > 2) {
         const y = Math.round((r.bottom - rect.top) * scale);
-        if (y > 0 && y < canvas.height) set.add(y);
+        if (y > 0 && y < canvas.height) {
+          set.add(y);
+          if (major) majors.add(y);
+        }
       }
     };
-    el.querySelectorAll("tr, .v12row, .v12cc, .v12tile, .zk-row, .bs-box, .kpi-card").forEach(add);
-    Array.prototype.forEach.call(el.children || [], add);
-    return Array.from(set).sort((a, b) => a - b);
+    el.querySelectorAll("tr, .v12row, .v12cc, .v12tile, .zk-row, .bs-box, .bsbox, .kpi-card").forEach(n => add(n, false));
+    /* 8.23: الحدود الكبيرة (صفوف شبكة المركز المالي وأولاد العنصر الرئيسي) بنقص
+       عندها أولًا عشان الصفحة ما تتقسمش في نص صندوق */
+    el.querySelectorAll(".v12bs > div").forEach(n => add(n, true));
+    Array.prototype.forEach.call(el.children || [], n => add(n, true));
+    return { cuts: Array.from(set).sort((a, b) => a - b), majors: Array.from(majors).sort((a, b) => a - b) };
   } catch (e) {
-    return [];
+    return none;
   }
 }
 
 // يقسّم صورة قائمة على صفحات PDF مع ترويسة "تابع"
-async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot, fitMin = 0, safeCuts = null) {
+async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot, fitMin = 0, safeCuts = null, widthFrac = 1, majorOnly = false) {
   const margin = 7;
   const contHeaderMm = 9;
   let rendered = 0;
   let pageNo = 1;
-  // أرقام صفحات هذا المستند جوه ملف الـPDF — بتفرق في الدمج، لأن الملف
-  // ساعتها بيبقى فيه قوائم قبله، وكل قائمة بترقّم صفحاتها من واحد
   const pageNums = [];
   let lastUsableW = 0;
   let lastPageH = 0;
+  /* 8.23: تخطيط مسبق. قبل كده كل صفحة كانت بتتملى لآخرها، فآخر صفحة تطلع
+     فيها سطر أو اتنين والباقي فاضي. دلوقتي بنحسب المستند محتاج كام صفحة
+     بالحجم الطبيعي، وبنوزّع المحتوى عليهم بالتساوي، والقص عند حدود صفوف
+     حقيقية زي الأول. */
+  const usableW0 = (land ? 297 : 210) - margin * 2;
+  const drawW0 = usableW0 * widthFrac;
+  const mmPerPx0 = drawW0 / canvas.width;
+  const footMm0 = foot ? usableW0 * foot.ratio + 2 : 0;
+  const availFirst0 = (land ? 210 : 297) - margin * 2 - footMm0;
+  const availCont0 = (land ? 210 : 297) - margin * 2 - contHeaderMm - footMm0;
+  const pxFirst0 = Math.max(1, Math.floor(availFirst0 / mmPerPx0));
+  const pxCont0 = Math.max(1, Math.floor(availCont0 / mmPerPx0));
+  /* 8.25: محاكاة القص عشان نعرف المستند محتاج كام صفحة بمقياس معيّن.
+     المحاكاة بتحترم حدود الصفوف الكبيرة (majors) لما majorOnly مطلوب،
+     عشان ما نختارش مقياس يخلّي القص يقع في نص صف. */
+  const majorList = (safeCuts && safeCuts.majors) || [];
+  const planPages = scale => {
+    const cap1 = availFirst0 / (mmPerPx0 * scale);
+    const capC = availCont0 / (mmPerPx0 * scale);
+    let done = 0, pages = 0;
+    while (done < canvas.height && pages < 40) {
+      const cap = pages === 0 ? cap1 : capC;
+      let take = Math.min(cap, canvas.height - done);
+      if (done + take < canvas.height && majorOnly && majorList.length) {
+        let best = -1;
+        for (let i = majorList.length - 1; i >= 0; i--) {
+          if (majorList[i] <= done + take) {
+            best = majorList[i];
+            break;
+          }
+        }
+        if (best > done + 40) take = best - done;
+      }
+      if (take <= 0) break;
+      done += take;
+      pages++;
+    }
+    return Math.max(1, pages);
+  };
+  let globalScale = 1;
+  let planned = planPages(1);
+  /* لو القص على حدود الصفوف الكبيرة خلّى المستند يحتاج صفحة زيادة، بنجرّب
+     نقلّله صفحة بتصغير بسيط — بشرط الخط يفضل مقروء (مش أقل من fitMin).
+     مثال: 3 صفحات والتصغير 0.86 بيخليهم 2 → بنعمل صفحتين بخط أصغر 14%
+     بدل 3 صفحات نصها فاضي. */
+  if (planned > 1 && fitMin) {
+    const floor = Math.min(fitMin, 0.999);
+    for (let s = 0.99; s >= floor; s -= 0.01) {
+      if (planPages(s) < planned) {
+        globalScale = Math.round(s * 100) / 100;
+        planned = planPages(globalScale);
+        break;
+      }
+    }
+  }
+  const pxFirst = Math.max(1, Math.floor(pxFirst0 / globalScale));
+  const pxCont = Math.max(1, Math.floor(pxCont0 / globalScale));
+  /* لو المستند محتاج صفحتين بس والتانية هتفضل فاضية تقريبًا، بنقسّم بالتساوي.
+     غير كده بنملى كل صفحة لآخرها — ده الطبيعي في مستند مطبوع، وآخر صفحة تبقى
+     أقل امتلاءً. غير كده الصفحة الأولى كانت بتطلع نصها فاضي. */
+  const balanced = planned === 2 && canvas.height > pxFirst && canvas.height - pxFirst < pxCont * 0.35;
   while (rendered < canvas.height) {
     // أضف الصفحة أولاً بالاتجاه الصحيح ثم اقرأ أبعادها (مهم عند خلط أفقي/طولي)
     if (!(isFirstStatement && pageNo === 1)) {
@@ -7803,65 +7884,71 @@ async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot
     const usableW = pageW - margin * 2;
     lastUsableW = usableW;
     lastPageH = pageH;
-    const mmPerPx = usableW / canvas.width;
+    const mmPerPx = usableW * widthFrac * globalScale / canvas.width;
     // التذييل بياخد مكانه من ارتفاع الصفحة الأول، عشان المحتوى ميركبش عليه
     const footMm = foot ? usableW * foot.ratio + 2 : 0;
     const availMm = (pageNo === 1 ? pageH - margin * 2 : pageH - margin * 2 - contHeaderMm) - footMm;
-    let slicePx = Math.min(Math.floor(availMm / mmPerPx), canvas.height - rendered);
-    if (slicePx <= 0) break;
-    // احتواء في ورقة واحدة: لو القائمة أطول من الصفحة بس تصغيرها مقبول (>= fitMin) بنصغّرها كلها على صفحة واحدة
-    let fitSc = 1;
-    if (fitMin && pageNo === 1) {
-      const needMm = canvas.height * mmPerPx;
-      if (needMm > availMm && availMm / needMm >= fitMin) {
-        fitSc = availMm / needMm;
-        slicePx = canvas.height;
-      }
-    }
-    // فضلة صغيرة جدًا (أقل من ٢٪ من الصفحة) متستاهلش صفحة لوحدها —
-    // كانت بتطلّع صفحة أخيرة بارتفاع بكسلين، وشكلها في الملف غلط
-    const restPx = canvas.height - rendered;
-    if (fitSc === 1 && restPx - slicePx > 0 && restPx - slicePx < Math.floor(availMm / mmPerPx) * 0.02) {
-      slicePx = restPx;
-    }
-    if (fitSc === 1 && rendered + slicePx < canvas.height) {
-      // ١) نقص عند حد صف حقيقي في الـDOM (safeCuts). الطريقة القديمة كانت بتدوّر
-      // على «سطر فاضي» بالبكسل، والحشو اللي جوّه الخلية نفسه فاضي — فكانت بتقص في
-      // نص صف الإجمالي، ويطلع شريط صغير منه فوق الصفحة اللي بعدها.
-      const limit = rendered + slicePx;
-      let best = -1;
-      if (safeCuts && safeCuts.length) {
-        for (let i = safeCuts.length - 1; i >= 0; i--) {
-          const c = safeCuts[i];
-          if (c <= limit && c >= rendered + Math.floor(slicePx * 0.5)) {
-            best = c;
-            break;
+    const capPx = Math.max(1, Math.floor(availMm / mmPerPx));
+    const fitSc = globalScale;
+    let slicePx = 0;
+    if (planned === 1) {
+      slicePx = canvas.height;
+    } else {
+      const pagesLeft = Math.max(1, planned - (pageNo - 1));
+      const remaining = canvas.height - rendered;
+      let take = Math.min(capPx, balanced ? Math.ceil(remaining / pagesLeft) : remaining);
+      // فضلة صغيرة جدًا (أقل من ١٢٪ من الصفحة) متستاهلش صفحة لوحدها — بناخدها
+      // كلها في الصفحة دي لو ينفع
+      if (remaining - take > 0 && remaining - take <= capPx * 0.12 && remaining <= capPx) take = remaining;
+      slicePx = take;
+      if (rendered + slicePx < canvas.height) {
+        // ١) نقص عند حد صف حقيقي في الـDOM (safeCuts). الطريقة القديمة كانت بتدوّر
+        // على «سطر فاضي» بالبكسل، والحشو اللي جوّه الخلية نفسه فاضي — فكانت بتقص في
+        // نص صف الإجمالي، ويطلع شريط صغير منه فوق الصفحة اللي بعدها.
+        const limit = rendered + slicePx;
+        const floorY = rendered + Math.floor(slicePx * 0.45);
+        const pickFrom = (arr, minFill) => {
+          if (!arr || !arr.length) return -1;
+          const from = rendered + Math.max(minFill || 0, Math.floor(slicePx * 0.45));
+          for (let i = arr.length - 1; i >= 0; i--) {
+            const c = arr[i];
+            if (c <= limit && c >= from) return c;
           }
-        }
-      }
-      if (best > rendered) {
-        slicePx = best - rendered;
-      } else {
-        // ٢) مفيش حدود صفوف (تقرير نصي) — نرجع لمسح البكسل زي الأول
-        const ctx = canvas.getContext("2d");
-        let scan = slicePx;
-        for (let y = slicePx; y > slicePx * 0.55; y--) {
-          const row = ctx.getImageData(0, rendered + y, canvas.width, 1).data;
-          let light = true;
-          for (let i = 0; i < row.length; i += 4 * 6) {
-            if (row[i] < 232 || row[i + 1] < 228 || row[i + 2] < 220) {
-              light = false;
+          return -1;
+        };
+        /* القص عند حد صف كبير أنضف، بس لو الحد الكبير سايب نص الصفحة فاضي
+           بنرجع لحد صف عادي أقرب للمساحة المتاحة */
+        /* 8.25: في المستندات بعمودين (المركز المالي) لازم نقطع عند حد صف
+           موجود في العمودين مع بعض، وإلا صف بيتقطع نصه في عمود ويظهر تاني
+           في الصفحة اللي بعدها. القص عند tr عمود واحد مينفعش هنا. */
+        let best = majorOnly ? pickFrom(safeCuts && safeCuts.majors, 0) : pickFrom(safeCuts && safeCuts.majors, Math.floor(capPx * 0.75));
+        if (best > 0 && best - rendered < 40) best = -1;
+        if (best < 0) best = pickFrom(safeCuts && safeCuts.cuts, Math.floor(slicePx * 0.45));
+        if (best > rendered) {
+          slicePx = best - rendered;
+        } else {
+          // ٢) مفيش حدود صفوف (تقرير نصي) — نرجع لمسح البكسل زي الأول
+          const ctx = canvas.getContext("2d");
+          let scan = slicePx;
+          for (let y = slicePx; y > slicePx * 0.55; y--) {
+            const row = ctx.getImageData(0, rendered + y, canvas.width, 1).data;
+            let light = true;
+            for (let i = 0; i < row.length; i += 4 * 6) {
+              if (row[i] < 232 || row[i + 1] < 228 || row[i + 2] < 220) {
+                light = false;
+                break;
+              }
+            }
+            if (light) {
+              scan = y;
               break;
             }
           }
-          if (light) {
-            scan = y;
-            break;
-          }
+          slicePx = scan;
         }
-        slicePx = scan;
       }
     }
+    if (slicePx <= 0) break;
     const slice = document.createElement("canvas");
     slice.width = canvas.width;
     slice.height = slicePx;
@@ -7876,7 +7963,7 @@ async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot
     const y = pageNo === 1 ? margin : margin + contHeaderMm;
     // JPEG بدل PNG: مفيش شفافية يعني مفيش SMask، والقوائم نص وخطوط على أبيض
     // فالفرق في الوضوح مش ملحوظ عند 2x بينما الحجم بيقلّ عشرات المرات.
-    pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + usableW * (1 - fitSc) / 2, y, usableW * fitSc, slicePx * mmPerPx * fitSc);
+    pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + usableW * (1 - widthFrac * fitSc) / 2, y, usableW * widthFrac * fitSc, slicePx * mmPerPx * fitSc);
     pageNums.push(pdf.internal.getCurrentPageInfo().pageNumber);
     rendered += slicePx;
     pageNo += 1;
@@ -8031,6 +8118,28 @@ function calmPdfColors(root) {
   };
 }
 
+
+/* 8.23: تصغير خط الجداول لحد ما تدخل في عرض الورقة. الجدول اللي أوسع من
+   الورقة كان عموده الشمال بيتقطع في الـPDF (في RTL الزيادة بتخرج ناحية الشمال)
+   والأرقام تطلع ناقصة. الدالة دي بتصغّر خط الجدول بخطوات صغيرة لحد ما يدخل،
+   وبترجّع الخط زي ما كان بعد التصوير. مش بتلمس أي رقم ولا حساب. */
+function fitTablesWidth(el, availPx) {
+  const prev = el.style.getPropertyValue("--pdf-fs");
+  const tables = Array.prototype.slice.call(el.querySelectorAll("table"));
+  if (!tables.length || !(availPx > 0)) return function () {};
+  const tooWide = () => tables.some(t => t.getBoundingClientRect().width > availPx + 0.5);
+  let fs = 18;
+  el.style.setProperty("--pdf-fs", fs + "px");
+  let guard = 0;
+  while (tooWide() && fs > 9 && guard++ < 24) {
+    fs -= 0.5;
+    el.style.setProperty("--pdf-fs", fs + "px");
+  }
+  return function () {
+    if (prev) el.style.setProperty("--pdf-fs", prev);else el.style.removeProperty("--pdf-fs");
+  };
+}
+
 // يصدّر عدة قوائم — كل قائمة في ملف PDF منفصل عن التانية (مش كلهم في ملف واحد)
 async function exportMultiPdf({
   items,
@@ -8062,6 +8171,7 @@ async function exportMultiPdf({
       // نفس علاج قص الأرقام في تصدير القائمة الواحدة: نصوّر العرض الحقيقي للمحتوى
       const tW = Math.max(target.scrollWidth, target.offsetWidth, target.getBoundingClientRect().width);
       const restoreCalm = calmPdfColors(target);
+      const restoreFit = fitTablesWidth(target, tW - 2);
       let canvas;
       try {
         canvas = await window.html2canvas(target, {
@@ -8072,6 +8182,7 @@ async function exportMultiPdf({
           windowWidth: Math.ceil(tW)
         });
       } finally {
+        restoreFit();
         restoreCalm();
       }
       target.classList.remove("export-land", "export-wide");
@@ -8117,6 +8228,125 @@ async function exportMultiPdf({
   if (!payloads.length) throw new Error("لم يتم تجهيز أي قائمة للتصدير");
   return payloads;
 }
+
+/* 8.26: ترقيم صفحات المركز المالي بعمودين مستقلين.
+   الأصول في عمود والخصوم وحقوق الملكية في عمود تاني، وصفوفهم مش على نفس
+   الارتفاعات. القص على ارتفاع واحد بيقطّع صف في عمود ويطلّعه تاني في الصفحة
+   اللي بعدها. هنا كل عمود بيتقص عند حد صفّه هو، والاتنين بيبدأوا من فوق في
+   كل صفحة: مفيش صف بيتقطع، ومفيش صف بيتكرر، ومفيش صف بيضيع. */
+/* 8.26: قياس صفوف العمودين لازم يحصل وقت التصدير (والأنماط مطبّقة)، قبل ما
+   الأنماط ترجع لشكل الشاشة — وإلا الارتفاعات تتغيّر والقص يقع في نص صف. */
+function collectBalanceRows(el, canvas) {
+  const rect = el.getBoundingClientRect();
+  const sc = canvas.height / rect.height;
+  const midX = rect.left + rect.width / 2;
+  const rows = [];
+  Array.prototype.slice.call(el.querySelectorAll("tr")).forEach(tr => {
+    const r = tr.getBoundingClientRect();
+    if (r.height < 2) return;
+    rows.push({
+      bottom: Math.round((r.bottom - rect.top) * sc),
+      top: Math.round((r.top - rect.top) * sc),
+      left: Math.round((r.left - rect.left) * sc),
+      right: Math.round((r.right - rect.left) * sc),
+      side: (r.left + r.width / 2) >= midX ? "R" : "L"
+    });
+  });
+  return rows;
+}
+async function addTwoColumnPages(pdf, canvas, rows, contImg, land, foot, widthFrac, scale) {
+  const margin = 7;
+  const contHeaderMm = 9;
+  const sideRows = s => rows.filter(r => r.side === s).sort((a, b) => a.bottom - b.bottom);
+  const R = sideRows("R");
+  const L = sideRows("L");
+  if (!R.length || !L.length) return null;
+  const colX = s => {
+    const a = s === "R" ? R : L;
+    return { x0: Math.max(0, Math.min.apply(null, a.map(r => r.left)) - 4), x1: Math.min(canvas.width, Math.max.apply(null, a.map(r => r.right)) + 4) };
+  };
+  const xR = colX("R");
+  const xL = colX("L");
+  const headerBottom = Math.min(R[0].top, L[0].top);
+  const lastR = R[R.length - 1].bottom;
+  const lastL = L[L.length - 1].bottom;
+  const pageW = land ? 297 : 210;
+  const pageH = land ? 210 : 297;
+  const usableW = pageW - margin * 2;
+  const drawW = usableW * widthFrac;
+  const mmPerPx = drawW * scale / canvas.width;
+  const footMm = foot ? usableW * foot.ratio + 2 : 0;
+  const availFirst = pageH - margin * 2 - footMm;
+  const availCont = pageH - margin * 2 - contHeaderMm - footMm;
+  const cutAt = (list, limit) => {
+    let best = -1;
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].bottom <= limit) { best = list[i].bottom; break; }
+    }
+    return best;
+  };
+  const pageNums = [];
+  let doneR = headerBottom, doneL = headerBottom, pageNo = 1;
+  const xOffMm = (usableW - drawW) / 2;
+  const pxToMm = px => px * mmPerPx;
+  while ((doneR < lastR || doneL < lastL) && pageNo <= 40) {
+    if (pageNo > 1) pdf.addPage("a4", land ? "landscape" : "portrait");
+    const availMm = pageNo === 1 ? availFirst : availCont;
+    const capPx = availMm / mmPerPx;
+    const topMm = pageNo === 1 ? margin : margin + contHeaderMm;
+    if (pageNo > 1 && contImg) pdf.addImage(contImg, "JPEG", margin, margin, usableW, contHeaderMm - 1.5);
+    let yMm = topMm;
+    if (pageNo === 1 && headerBottom > 0) {
+      const slice = document.createElement("canvas");
+      slice.width = canvas.width;
+      slice.height = headerBottom;
+      const sctx = slice.getContext("2d");
+      sctx.fillStyle = "#FFFFFF";
+      sctx.fillRect(0, 0, slice.width, slice.height);
+      sctx.drawImage(canvas, 0, 0, canvas.width, headerBottom, 0, 0, canvas.width, headerBottom);
+      pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + xOffMm, yMm, drawW, pxToMm(headerBottom));
+      yMm += pxToMm(headerBottom);
+    }
+    const room = capPx - (pageNo === 1 ? headerBottom : 0);
+    let cutR = doneR < lastR ? cutAt(R, doneR + room) : doneR;
+    let cutL = doneL < lastL ? cutAt(L, doneL + room) : doneL;
+    if (cutR < doneR) cutR = doneR;
+    if (cutL < doneL) cutL = doneL;
+    if (cutR <= doneR && cutL <= doneL) break; // مفيش صف بيدخل — نتوقف بدل ما نقطع صف
+    const drawCol = (x0, x1, from, to) => {
+      if (to <= from) return;
+      const w = x1 - x0;
+      const slice = document.createElement("canvas");
+      slice.width = w;
+      slice.height = to - from;
+      const sctx = slice.getContext("2d");
+      sctx.fillStyle = "#FFFFFF";
+      sctx.fillRect(0, 0, w, to - from);
+      sctx.drawImage(canvas, x0, from, w, to - from, 0, 0, w, to - from);
+      pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", margin + xOffMm + pxToMm(x0), yMm, pxToMm(w), pxToMm(to - from));
+    };
+    drawCol(xR.x0, xR.x1, doneR, cutR);
+    drawCol(xL.x0, xL.x1, doneL, cutL);
+    pageNums.push(pdf.internal.getCurrentPageInfo().pageNumber);
+    doneR = cutR;
+    doneL = cutL;
+    pageNo += 1;
+  }
+  if (foot && pageNums.length) {
+    const total = pageNums.length;
+    const back = pdf.internal.getNumberOfPages();
+    for (let i = 0; i < total; i++) {
+      const f = await buildFooterImg(land, i + 1, total);
+      if (!f) break;
+      pdf.setPage(pageNums[i]);
+      const fh = usableW * f.ratio;
+      pdf.addImage(f.img, "JPEG", margin, pageH - margin - fh, usableW, fh);
+    }
+    pdf.setPage(back);
+  }
+  return pageNums.length;
+}
+
 async function exportStatementPdf({
   targetId,
   fileName,
@@ -8132,7 +8362,9 @@ async function exportStatementPdf({
   await loadScript("vendor/html2canvas.min.js");
   await loadScript("vendor/jspdf.umd.min.js");
   const land = orientation === "landscape";
+  const narrow = targetId === "print-balance";
   el.classList.add(land ? "export-land" : "export-wide");
+  if (narrow) el.classList.add("export-narrow");
   try {
     await new Promise(r => setTimeout(r, 90));
     // لازم نقيس العرض الحقيقي للمحتوى مش عرض العنصر: لو الأرقام طويلة (شركة
@@ -8141,7 +8373,10 @@ async function exportStatementPdf({
     const fullW = Math.max(el.scrollWidth, el.offsetWidth, el.getBoundingClientRect().width);
     // الألوان بتتهدّى وقت التصوير بس، وبترجع زي ما كانت بعده
     const restoreCalm = calmPdfColors(el);
+    const restoreFit = fitTablesWidth(el, fullW - 2);
     let canvas;
+    let balanceRows = null;
+    let safeCutsNow = null;
     try {
       canvas = await window.html2canvas(el, {
         scale: 2,
@@ -8150,7 +8385,11 @@ async function exportStatementPdf({
         width: Math.ceil(fullW),
         windowWidth: Math.ceil(fullW)
       });
+      /* القياس هنا — والأنماط لسه مطبّقة على العنصر */
+      safeCutsNow = computeSafeCuts(el, canvas);
+      if (targetId === "print-balance") balanceRows = collectBalanceRows(el, canvas);
     } finally {
+      restoreFit();
       restoreCalm();
     }
     const jsPDF = window.jspdf.jsPDF;
@@ -8162,12 +8401,19 @@ async function exportStatementPdf({
     const contImg = await buildContHeaderImg(title || fileName || "تقرير", land);
     // عيّنة لقياس ارتفاع التذييل — بص التعليق في exportMultiPdf
     const foot = await buildFooterImg(land, 1, 1);
-    const safeCuts = computeSafeCuts(el, canvas);
-    await addCanvasPages(pdf, canvas, contImg, land, true, foot, targetId === "print-balance" ? 0.4 : targetId === "print-home" ? 0.75 : DEFAULT_FIT_MIN, safeCuts);
+    const safeCuts = safeCutsNow || { cuts: [], majors: [] };
+    if (targetId === "print-balance" && balanceRows) {
+      /* 8.26: المركز المالي بيتقص لكل عمود على حد صفّه (شوف addTwoColumnPages) */
+      const done = await addTwoColumnPages(pdf, canvas, balanceRows, contImg, land, foot, 0.85, 1);
+      if (!done) await addCanvasPages(pdf, canvas, contImg, land, true, foot, 0.8, safeCuts, 0.85, true);
+    } else {
+      await addCanvasPages(pdf, canvas, contImg, land, true, foot, targetId === "print-home" ? 0.8 : DEFAULT_FIT_MIN, safeCuts, 1, false);
+    }
     return pdfToFile(pdf, fileName);
   } finally {
     el.classList.remove("export-wide");
     el.classList.remove("export-land");
+    el.classList.remove("export-narrow");
   }
 }
 function ExportBtns({
@@ -9475,7 +9721,10 @@ function BalanceSheet({
       amount: 0
     }];
     const capSum = sum(capital);
-    const profitRows = [{
+    const profitRows = f.profitClosedInPartners ? [{
+      t: "note",
+      text: `ربح الفترة (${fmt(f.netProfit)}) مقفّل على جاري الشركاء — ظاهر كمعلومة بس ومش محسوب في حقوق الملكية تاني`
+    }] : [{
       t: "plain",
       text: "أرباح الفترة الجارية (من بداية السنة)",
       v: f.netProfit,
@@ -9726,6 +9975,7 @@ function BalanceSheet({
       th: th
     })) : /*#__PURE__*/React.createElement("div", {
       key: ci,
+      className: "bsbox",
       style: {
         margin: "8px 8px",
         border: `1.5px solid ${th.main}`,
@@ -17790,11 +18040,31 @@ function MainApp({
     // بتظهر تحت «أرباح الفترة الجارية (من بداية السنة)».
     // لو الميزان مافيهوش عمود رصيد بداية، نرجع للطريقة القديمة.
     const priorProfit = asOf.hasOpening ? round2(asOf.openingRetained - (ytdProfit - asOf.netProfit)) : priorYearsRetainedProfit(per.year);
-    const totalEquity = asOf.equityAccounts + ytdProfit + priorProfit;
+    /* 8.27: لو برنامج المحاسبة قفل أرباح الفترة على جاري الشركاء، الربح بقى
+       موجود جوه أرصدة الجاري. إضافته تاني بتخلي حقوق الملكية مبالغ فيها بقيمة
+       الربح بالظبط والميزانية مش بتتزن (الفرق = الربح).
+       الكشف من الميزان نفسه من غير أي إعداد: حركة جاري الشركاء خلال السنة
+       (آخر رصيد − رصيد البداية) ≈ ربح السنة. لو الفرق في حدود 1% (وبحد أدنى
+       1000 جنيه) يبقى الربح مقفّل، ومش بنضيفه تاني — بس بيظهر كمعلومة. */
+    const partnersRows = (asOf.equityAccountRows || []).filter(r => equityBucketOf(r) === "partners");
+    const partnersEnd = round2(partnersRows.reduce((s, r) => s + r.amount, 0));
+    let partnersOpen = 0;
+    if (asOf.hasOpening) {
+      (per.rows || []).forEach(r => {
+        if (r.category !== "equity" || equityBucketOf(r) !== "partners") return;
+        partnersOpen += -(r.opening || 0); // الرصيد الافتتاحي بإشارة: موجب = مدين
+      });
+    }
+    const partnersMove = asOf.hasOpening ? round2(partnersEnd - partnersOpen) : null;
+    const profitTol = Math.max(1000, Math.abs(ytdProfit) * 0.01);
+    const profitClosedInPartners = partnersMove !== null && Math.abs(ytdProfit) > 0 && Math.abs(partnersMove - ytdProfit) <= profitTol;
+    const totalEquity = asOf.equityAccounts + (profitClosedInPartners ? 0 : ytdProfit) + priorProfit;
     return {
       ...asOf,
       netProfit: ytdProfit,
       priorYearsRetained: priorProfit,
+      profitClosedInPartners,
+      partnersMove,
       totalEquity,
       balanceDiff: asOf.totalAssets - (asOf.totalLiab + totalEquity)
     };
@@ -18784,7 +19054,7 @@ function MainApp({
       });
       if (which.includes("balance") && bFig) items.push({
         landscape: true,
-        fitMin: 0.4,
+        fitMin: 0.8,
         title: `المركز المالي شهر ${mLabel} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(BalanceSheet, {
           f: bFig,
