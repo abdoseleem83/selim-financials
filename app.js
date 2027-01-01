@@ -8319,7 +8319,7 @@ async function exportMultiPdf({
       await new Promise(r => setTimeout(r, 120));
       // نفس علاج قص الأرقام في تصدير القائمة الواحدة: نصوّر العرض الحقيقي للمحتوى
       const tW = Math.max(target.scrollWidth, target.offsetWidth, target.getBoundingClientRect().width);
-      const restoreCalm = calmPdfColors(target);
+      const restoreCalm = target.classList.contains("pdoc") ? function () {} : calmPdfColors(target);
       const restoreFit = fitTablesWidth(target, tW - 2);
       let canvas;
       try {
@@ -8792,7 +8792,7 @@ async function exportStatementPdf({
     const overLeft = Math.max(0, Math.ceil(box2.left - minL2));
     const fullW = Math.max(el.scrollWidth, el.offsetWidth, box2.width, Math.ceil(maxR2 - minL2));
     // الألوان بتتهدّى وقت التصوير بس، وبترجع زي ما كانت بعده
-    const restoreCalm = calmPdfColors(el);
+    const restoreCalm = el.classList.contains("pdoc") ? function () {} : calmPdfColors(el);
     /* 8.29: الجدول يتظبط على عرض الورقة (مش على عرضه الطبيعي) — كده مساحة
        التصوير على قد الصفحة والمقياس ١:١، والخط بيطلع بأكبر حجم يدخل. */
     const restoreFit = fitTablesWidth(el, fullW - 2);
@@ -8884,6 +8884,7 @@ function ExportBtns({
   exportData,
   availableMonths,
   pdfTarget,
+  pdfKey,
   pdfName,
   pdfLandscape,
   buildPdfItems
@@ -9020,13 +9021,20 @@ function ExportBtns({
   const doPdfSingle = async () => {
     setBusyPdf(true);
     try {
-      const payload = await exportStatementPdf({
-        targetId: pdfTarget,
-        fileName: pdfName,
-        companyName,
-        title: pdfName,
-        orientation: pdfTarget === "print-balance" ? "portrait" : orient === "auto" ? pdfLandscape ? "landscape" : "portrait" : orient
-      });
+      let payload = null;
+      if (buildPdfItems && pdfKey) {
+        const items = buildPdfItems([pdfKey], pdfMonthSel).map(it => orient === "auto" ? it : { ...it, landscape: orient === "landscape" });
+        const ps = await exportMultiPdf({ items, fileName: pdfName, merge: false });
+        payload = ps && ps[0];
+      } else {
+        payload = await exportStatementPdf({
+          targetId: pdfTarget,
+          fileName: pdfName,
+          companyName,
+          title: pdfName,
+          orientation: pdfTarget === "print-balance" ? "portrait" : orient === "auto" ? pdfLandscape ? "landscape" : "portrait" : orient
+        });
+      }
       if (payload) setReady([payload]);
     } catch (e) {
       alert("تعذّر تصدير PDF: " + e.message);
@@ -9504,11 +9512,13 @@ function DetailedIncomeStatement({
   periodLabel,
   sourceLabel,
   companyName,
-  partners
+  partners,
+  doc
 }) {
   const printId = "print-income";
   const ns = f.netSales || 1;
   const pct = v => `${(v / ns * 100).toFixed(2)}%`;
+  if (doc) return H(PdIncome, { f, title, periodLabel, sourceLabel, companyName });
   const XSection = ({
     text
   }) => /*#__PURE__*/React.createElement("tr", {
@@ -9833,7 +9843,8 @@ function BalanceSheet({
   periodLabel,
   companyName,
   onReclassify,
-  readOnly
+  readOnly,
+  doc
 }) {
   const printId = "print-balance";
   const bg = f.balanceGroups;
@@ -9902,6 +9913,7 @@ function BalanceSheet({
   }];
   const AGG = ["ذمم العملاء المدينة", "دفعات مقدمة للموردين", "موردون (أرصدة دائنة", "دفعات مقدمة من العملاء", "صافي الأصول الثابتة"];
   const isAggregate = n => AGG.some(a => n.indexOf(a) === 0);
+  if (doc) return H(PdBalance, { f, periodLabel, companyName });
   return /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 900
@@ -10837,6 +10849,7 @@ function PartnersReport({
     unmatched,
     retained
   } = report;
+  if (doc) return H(PdPartners, { report, companyName, yearLabel });
   const th = {
     padding: "7px 5px",
     textAlign: "left",
@@ -12604,13 +12617,15 @@ function CustomersSuppliersReport({
   year,
   companyName,
   which = "both",
-  printIdOverride
+  printIdOverride,
+  doc
 }) {
   const printId = printIdOverride || "print-cs";
   const {
     asOfLabel,
     groups
   } = useMemo(() => customersSuppliersReport(periods, year), [periods, year]);
+  if (doc && groups) return H(PdCS, { groups, asOfLabel, companyName, which });
   const allGroupDefs = groups ? [{
     key: "customers",
     title: "العملاء",
@@ -13240,7 +13255,8 @@ function HomeDashboard({
   periods,
   year,
   setYear,
-  availableYears
+  availableYears,
+  doc
 }) {
   const printId = "print-home";
   // الشهور اللي لسه مترفعش ميزانها بتاخد ٩ سطور من ١٢ في جدول مفيهوش غير
@@ -13291,6 +13307,7 @@ function HomeDashboard({
     notes,
     recs
   } = monthlyPerformanceNotes(monthly, activeMonths, annual);
+  if (doc) return H(PdDash, { company, year, monthly, activeMonths, annual, notes });
   const shownMonths = showAllMonths ? monthly : monthly.filter(m => !m.empty);
   const lastTwo = activeMonths.slice(-2);
   const deltaPct = lastTwo.length === 2 && lastTwo[0].netSales ? (lastTwo[1].netSales - lastTwo[0].netSales) / Math.abs(lastTwo[0].netSales) : null;
@@ -19525,6 +19542,14 @@ function MainApp({
       profit_dist: "print-dist",
       compare: "print-compare"
     }[stmtTab] || null,
+    pdfKey: {
+      home: "home",
+      income_monthly: "income_monthly",
+      income_annual: "income_annual",
+      balance: "balance",
+      customers_suppliers: "customers_suppliers",
+      partners: "partners"
+    }[stmtTab] || null,
     pdfLandscape: stmtTab === "compare" || stmtTab === "home" || stmtTab === "trial" || stmtTab === "debtors_top" || stmtTab === "debtors_compare" || stmtTab === "expense_review" || stmtTab === "branch_income" || stmtTab === "partners" || stmtTab === "fixed_assets",
     buildPdfItems: (which, monthId) => {
       const p = monthId ? sortedPeriods.find(x => x.id === monthId) : activePeriod;
@@ -19539,6 +19564,7 @@ function MainApp({
         fitMin: 0.75,
         title: `لوحة القيادة ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(HomeDashboard, {
+          doc: true,
           company: active,
           periods: sortedPeriods,
           year: selectedYear,
@@ -19548,8 +19574,10 @@ function MainApp({
       });
       if (which.includes("income_monthly") && mFig) items.push({
         landscape: false,
+        doc: true,
         title: `قائمة دخل شهر ${mLabel} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(DetailedIncomeStatement, {
+          doc: true,
           f: mFig,
           title: "\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062F\u062E\u0644 \u0627\u0644\u0634\u0647\u0631\u064A\u0629",
           periodLabel: mLabel,
@@ -19559,8 +19587,10 @@ function MainApp({
       });
       if (which.includes("income_annual") && annualFigures) items.push({
         landscape: false,
+        doc: true,
         title: `قائمة الدخل السنوي ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(DetailedIncomeStatement, {
+          doc: true,
           f: annualFigures,
           title: "\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062F\u062E\u0644 \u0627\u0644\u0633\u0646\u0648\u064A\u0629",
           periodLabel: annualPeriodLabel,
@@ -19574,6 +19604,7 @@ function MainApp({
         fitMin: 0.8,
         title: `المركز المالي شهر ${mLabel} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(BalanceSheet, {
+          doc: true,
           f: bFig,
           periodLabel: `كما في نهاية ${mLabel}`,
           companyName: active.name,
@@ -19613,6 +19644,7 @@ function MainApp({
           year: selectedYear,
           companyName: active.name,
           which: "both",
+          doc: true,
           printIdOverride: "print-cs-both"
         })
       });
@@ -19624,6 +19656,7 @@ function MainApp({
           year: selectedYear,
           companyName: active.name,
           which: "customers",
+          doc: true,
           printIdOverride: "print-cs-customers"
         })
       });
@@ -19635,6 +19668,7 @@ function MainApp({
           year: selectedYear,
           companyName: active.name,
           which: "suppliers",
+          doc: true,
           printIdOverride: "print-cs-suppliers"
         })
       });
@@ -19688,6 +19722,7 @@ function MainApp({
         landscape: true,
         title: `أرباح وزكاة الشركاء ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(PartnersReport, {
+          doc: true,
           report: partnersReport,
           prev: prevPartnersReport,
           prevYear: prevYear,
@@ -20491,6 +20526,286 @@ class ErrorBoundary extends React.Component {
    مفيش أي تغيير في التخزين أو الحسابات — عرض بس.                       */
 
 const H = React.createElement;
+/* ================= 9.1 — طبقة طباعة القوائم (PDF) =================
+   مستندات A4 مستقلة عن شاشات التطبيق: عرض ثابت، خط كبير، كروت كحلي للأرقام
+   المهمة، وإجماليات بارزة. الشاشة زي ما هي — المستندات دي بتترسم أوف-سكرين
+   وقت التصدير بس، وبتستخدم نفس الأرقام المحسوبة (نفس props المكوّنات). */
+const PD = {
+  ink: "#0E2A52", deep: "#0A1B33", blue: "#1F5FBF", soft: "#EDF3FC",
+  tint: "#DCE8FA", line: "#DDE5EF", muted: "#5B6B84", brick: "#B4472C", white: "#FFFFFF"
+};
+const pdNum = n => (n === null || n === undefined || isNaN(n)) ? "—" :
+  (n < 0 ? "(" : "") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (n < 0 ? ")" : "");
+const pdPct = (v, base) => (base && isFinite(base) && base !== 0) ? (v / base * 100).toFixed(1) + "%" : "";
+const PD_CSS = `
+.pdoc{background:#fff;color:${PD.ink};font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;box-sizing:border-box}
+.pdoc *{box-sizing:border-box}
+.pd-head{display:flex;align-items:flex-end;justify-content:space-between;background:${PD.ink};color:#fff;padding:14px 18px 13px;border-radius:4px 4px 0 0}
+.pd-co{font-size:21px;font-weight:700;letter-spacing:0}
+.pd-tt{font-size:16px;font-weight:600;opacity:.95;margin-top:3px}
+.pd-sub{font-size:13px;opacity:.85;text-align:left;line-height:1.7}
+.pd-kpis{display:grid;gap:10px;margin:10px 0 10px}
+.pd-kpi{background:${PD.ink};color:#fff;border-radius:10px;padding:10px 13px 9px}
+.pd-kpi.alt{background:${PD.blue}}
+.pd-kpi.brk{background:${PD.brick}}
+.pd-kpi-l{font-size:12.5px;font-weight:600;opacity:.88}
+.pd-kpi-v{font-size:23px;font-weight:700;margin-top:3px;direction:ltr;text-align:right;letter-spacing:.2px}
+.pd-kpi-s{font-size:12px;opacity:.82;margin-top:2px;direction:ltr;text-align:right}
+.pd-t{width:100%;border-collapse:collapse}
+.pd-t thead th{background:${PD.soft};color:${PD.ink};font-size:13.5px;font-weight:700;padding:8px 10px;border-bottom:2px solid ${PD.ink};text-align:right}
+.pd-t th.lbl,.pd-t td.lbl{white-space:nowrap}
+.pd-t thead th.n{text-align:right;direction:ltr;width:210px}
+.pd-t thead th.p{text-align:right;direction:ltr;width:auto}
+.pd-sec td{background:${PD.soft};color:${PD.ink};font-size:15px;font-weight:700;padding:8px 10px;border-top:1px solid ${PD.line};border-bottom:1px solid ${PD.line}}
+.pd-it td{font-size:16px;padding:6px 10px;border-bottom:1px solid #EFF3F8}
+.pd-it td.i{color:${PD.muted};width:28px;text-align:center;font-size:12.5px}
+.pd-it td.n{text-align:right;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.pd-it td.p{text-align:right;direction:ltr;white-space:nowrap;color:${PD.muted};font-size:13px}
+.pd-it.neg td.n{color:${PD.brick}}
+.pd-sub-t td{background:#F7FAFF;border-top:1.5px solid ${PD.ink};border-bottom:1px solid ${PD.line};font-size:16.5px;font-weight:700;padding:7px 10px}
+.pd-sub-t td.n{text-align:right;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pd-sub-t td.p{text-align:right;direction:ltr;white-space:nowrap;font-size:13px;color:${PD.muted}}
+.pd-sub-t.hi td{background:${PD.tint};border-top:2px solid ${PD.ink};border-bottom:2px solid ${PD.ink}}
+.pd-grand td{background:${PD.ink};color:#fff;font-size:17px;font-weight:700;padding:9px 10px}
+.pd-grand td.n{text-align:right;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:18px}
+.pd-grand td.p{text-align:right;direction:ltr;white-space:nowrap;font-size:13px;opacity:.85}
+.pd-note{margin-top:9px;font-size:11px;color:${PD.muted};line-height:1.75}
+.pd-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.pd-grp{border:1px solid ${PD.line};border-radius:10px;overflow:hidden;margin-bottom:12px}
+.pd-grp-h{background:${PD.soft};color:${PD.ink};font-size:15px;font-weight:700;padding:8px 12px;border-bottom:1px solid ${PD.line}}
+.pd-grp-r{display:flex;justify-content:space-between;gap:10px;padding:6px 12px;font-size:14.5px;border-bottom:1px solid #F1F5FA}
+.pd-grp-r:last-of-type{border-bottom:0}
+.pd-grp-n{color:${PD.ink}}
+.pd-grp-v{direction:ltr;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.pd-grp-r.neg .pd-grp-v{color:${PD.brick}}
+.pd-grp-e{padding:8px 12px;font-size:12px;color:${PD.muted}}
+.pd-grp-t{display:flex;justify-content:space-between;padding:8px 12px;font-size:15px;font-weight:700;background:#F7FAFF;border-top:1.5px solid ${PD.ink}}
+.pd-grp-t span:last-child{direction:ltr;font-variant-numeric:tabular-nums}
+.pd-grandline{display:flex;justify-content:space-between;background:${PD.ink};color:#fff;font-size:16px;font-weight:700;padding:10px 14px;border-radius:8px}
+.pd-grandline span:last-child{direction:ltr;font-variant-numeric:tabular-nums;font-size:17px}
+.pd-notes{margin-top:14px;border:1px solid ${PD.line};border-radius:10px;padding:10px 14px}
+.pd-notes-h{font-size:14px;font-weight:700;color:${PD.ink};margin-bottom:4px}
+.pd-note-r{font-size:13px;color:${PD.muted};line-height:1.65}
+.pd-cs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pd-cs-block{break-inside:avoid}
+.pd-t-cs .pd-it td{font-size:14.5px;padding:5px 10px}
+`;
+function PdStyle() {
+  return H("style", { dangerouslySetInnerHTML: { __html: PD_CSS } });
+}
+function PdDoc({ width, company, title, subtitle, kpis, children }) {
+  return H("div", { className: "pdoc", dir: "rtl", style: { width: width || 1000 } },
+    H(PdStyle),
+    H("div", { className: "pd-head" },
+      H("div", null, H("div", { className: "pd-co" }, company), H("div", { className: "pd-tt" }, title)),
+      H("div", { className: "pd-sub" }, subtitle)),
+    kpis && kpis.length ? H("div", { className: "pd-kpis", style: { gridTemplateColumns: "repeat(" + kpis.length + ",1fr)" } },
+      kpis.map((k, i) => H("div", { key: i, className: "pd-kpi" + (k.tone ? " " + k.tone : "") },
+        H("div", { className: "pd-kpi-l" }, k.label),
+        H("div", { className: "pd-kpi-v" }, k.value),
+        k.sub ? H("div", { className: "pd-kpi-s" }, k.sub) : null))) : null,
+    H("div", null, children));
+}
+function PdIncome({ f, title, periodLabel, sourceLabel, companyName }) {
+  const ns = f.netSales || 0;
+  const rows = [];
+  const sec = label => rows.push({ k: "sec", label });
+  const item = (label, val, showPct, idx) => rows.push({ k: "it", label, val, showPct, idx, neg: val < 0 });
+  const tot = (label, val, hi) => rows.push({ k: "tot", label, val, hi, showPct: true });
+  sec("الإيرادات");
+  item("إجمالي المبيعات", f.grossSales, true, "1");
+  item("(−) مردودات المبيعات", -Math.abs(f.salesReturns || 0), true, "2");
+  item("(−) خصومات مسموح بها", -Math.abs(f.salesDiscounts || 0), true, "3");
+  tot("صافي المبيعات", f.netSales);
+  sec("تكلفة البضاعة المباعة");
+  item("مخزون بداية الفترة", f.openInv, false, "");
+  item("(+) المشتريات", f.purchases, false, "");
+  item("(−) مخزون آخر الفترة", -Math.abs(f.closingInventory || 0), false, "");
+  tot("إجمالي تكلفة البضاعة المباعة", f.cogs);
+  tot("إجمالي الربح", f.grossProfit, true);
+  sec("المصروفات التشغيلية");
+  (f.opexRows || []).forEach((r, i) => item(r.name, r.amount, true, String(i + 1)));
+  tot("إجمالي المصروفات", f.opex);
+  tot("صافي الربح التشغيلي", f.operatingProfit, true);
+  if ((f.otherIncomeRows || []).length || f.otherExpense || f.tax) {
+    sec("بنود أخرى");
+    (f.otherIncomeRows || []).forEach((r, i) => item(r.name, r.amount, false, String(i + 1)));
+    if (f.otherExpense) item("مصروفات أخرى", -Math.abs(f.otherExpense), false, "");
+    if (f.tax) item("ضريبة الدخل", -Math.abs(f.tax), false, "");
+  }
+  const kpis = [
+    { label: "صافي المبيعات", value: pdNum(f.netSales), sub: "إجمالي المبيعات " + pdNum(f.grossSales) },
+    { label: "إجمالي الربح", value: pdNum(f.grossProfit), sub: pdPct(f.grossProfit, ns) + " من صافي المبيعات" },
+    { label: "الربح التشغيلي", value: pdNum(f.operatingProfit), sub: pdPct(f.operatingProfit, ns) + " من صافي المبيعات" },
+    { label: "صافي الربح", value: pdNum(f.netProfit), sub: pdPct(f.netProfit, ns) + " من صافي المبيعات", tone: "alt" }
+  ];
+  return H(PdDoc, {
+    width: 800,
+    company: companyName,
+    title: title || "قائمة الدخل",
+    subtitle: [periodLabel, sourceLabel].filter(Boolean).join(" — "),
+    kpis
+  },
+    H("table", { className: "pd-t" },
+      H("thead", null, H("tr", null,
+        H("th", { style: { width: 26 } }, "م"),
+        H("th", { className: "lbl" }, "البيان"),
+        H("th", { className: "n" }, "القيمة ج.م"),
+        H("th", { className: "p" }, "النسبة"))),
+      H("tbody", null, rows.map((r, i) => {
+        if (r.k === "sec") return H("tr", { key: i, className: "pd-sec" }, H("td", { colSpan: 5 }, r.label));
+        if (r.k === "tot") return H("tr", { key: i, className: "pd-sub-t" + (r.hi ? " hi" : "") },
+          H("td", { colSpan: 2 }, r.label),
+          H("td", { className: "n" }, pdNum(r.val)),
+          H("td", { className: "p" }, r.showPct ? pdPct(r.val, ns) : ""));
+        return H("tr", { key: i, className: "pd-it" + (r.neg ? " neg" : "") },
+          H("td", { className: "i" }, r.idx || ""),
+          H("td", { className: "lbl" }, r.label),
+          H("td", { className: "n" }, pdNum(r.val)),
+          H("td", { className: "p" }, r.showPct ? pdPct(r.val, ns) : ""));
+      }),
+      H("tr", { className: "pd-grand" },
+        H("td", { colSpan: 2 }, "صافي الربح"),
+        H("td", { className: "n" }, pdNum(f.netProfit)),
+        H("td", { className: "p" }, pdPct(f.netProfit, ns)))))
+  );
+}
+
+function PdGroup({ title, rows, total, totalLabel, emptyText }) {
+  return H("div", { className: "pd-grp" },
+    H("div", { className: "pd-grp-h" }, title),
+    (rows || []).length ? (rows || []).map((r, i) => H("div", { className: "pd-grp-r" + (r.amount < 0 ? " neg" : ""), key: i },
+      H("span", { className: "pd-grp-n" }, r.name),
+      H("span", { className: "pd-grp-v" }, pdNum(r.amount)))) : H("div", { className: "pd-grp-e" }, emptyText || "لا يوجد"),
+    H("div", { className: "pd-grp-t" }, H("span", null, totalLabel || "الإجمالي"), H("span", null, pdNum(total))));
+}
+function PdBalance({ f, periodLabel, companyName }) {
+  const kpis = [
+    { label: "إجمالي الأصول", value: pdNum(f.totalAssets), sub: "متداولة " + pdNum(f.currentAssets) },
+    { label: "إجمالي الخصوم", value: pdNum(f.totalLiab), sub: "غير متداولة " + pdNum(f.nonCurrentLiab || 0) },
+    { label: "حقوق الملكية", value: pdNum(f.totalEquity), sub: "شاملة ربح الفترة" },
+    { label: "الفرق (أصول − خصوم وملكية)", value: pdNum(f.balanceDiff || 0), sub: (Math.abs(f.balanceDiff || 0) < 0.01 ? "الميزان متوازن" : "فرق محتاج مراجعة"), tone: Math.abs(f.balanceDiff || 0) < 0.01 ? "alt" : "brk" }
+  ];
+  return H(PdDoc, { width: 1160, company: companyName, title: "المركز المالي", subtitle: periodLabel, kpis },
+    H("div", { className: "pd-cols" },
+      H("div", null,
+        H(PdGroup, { title: "الأصول المتداولة", rows: f.assetCurrentRows, total: f.currentAssets, totalLabel: "إجمالي الأصول المتداولة" }),
+        H(PdGroup, { title: "الأصول غير المتداولة", rows: f.assetNoncurrentRows, total: f.nonCurrentAssets, totalLabel: "إجمالي الأصول غير المتداولة" }),
+        H("div", { className: "pd-grandline" }, H("span", null, "إجمالي الأصول"), H("span", null, pdNum(f.totalAssets)))),
+      H("div", null,
+        H(PdGroup, { title: "الخصوم المتداولة", rows: f.liabilityCurrentRows, total: (f.liabilityCurrentRows || []).reduce((s, r) => s + (r.amount || 0), 0), totalLabel: "إجمالي الخصوم المتداولة" }),
+        H(PdGroup, { title: "الخصوم غير المتداولة", rows: f.liabilityNoncurrentRows, total: (f.liabilityNoncurrentRows || []).reduce((s, r) => s + (r.amount || 0), 0), totalLabel: "إجمالي الخصوم غير المتداولة" }),
+        H(PdGroup, { title: "حقوق الملكية", rows: f.equityAccountRows, total: f.totalEquity, totalLabel: "إجمالي حقوق الملكية" }),
+        H("div", { className: "pd-grandline" }, H("span", null, "إجمالي الخصوم وحقوق الملكية"), H("span", null, pdNum((f.totalLiab || 0) + (f.totalEquity || 0))))))
+  );
+}
+function PdDash({ company, year, monthly, activeMonths, annual, notes }) {
+  const lastTwo = (activeMonths || []).slice(-2);
+  const delta = lastTwo.length === 2 && lastTwo[0].netSales ? (lastTwo[1].netSales - lastTwo[0].netSales) / Math.abs(lastTwo[0].netSales) : null;
+  const kpis = [
+    { label: "صافي المبيعات " + year, value: pdNum(annual.netSales), sub: "مبيعات " + pdNum(annual.grossSales) },
+    { label: "إجمالي الربح", value: pdNum(annual.grossProfit), sub: pdPct(annual.grossProfit, annual.netSales) + " من صافي المبيعات" },
+    { label: "المصروفات التشغيلية", value: pdNum(annual.opex), sub: pdPct(annual.opex, annual.netSales) + " من صافي المبيعات" },
+    { label: "صافي الربح", value: pdNum(annual.netProfit), sub: (delta === null ? pdPct(annual.netProfit, annual.netSales) : "آخر شهر " + (delta >= 0 ? "+" : "") + (delta * 100).toFixed(1) + "%"), tone: "alt" }
+  ];
+  const rows = (monthly || []).filter(m => !m.empty);
+  return H(PdDoc, { width: 1160, company: company.name, title: "لوحة القيادة — الأداء السنوي", subtitle: "سنة " + year + " — " + rows.length + " شهر مرفوع", kpis },
+    H("table", { className: "pd-t" },
+      H("thead", null, H("tr", null,
+        H("th", { className: "lbl" }, "الشهر"),
+        H("th", { className: "n" }, "صافي المبيعات"),
+        H("th", { className: "n" }, "إجمالي الربح"),
+        H("th", { className: "p" }, "هامش الربح"),
+        H("th", { className: "n" }, "المصروفات"),
+        H("th", { className: "n" }, "صافي الربح"),
+        H("th", { className: "p" }, "هامش صافي الربح"))),
+      H("tbody", null,
+        rows.map((m, i) => H("tr", { className: "pd-it", key: i },
+          H("td", { className: "lbl", style: { fontWeight: 700 } }, m.name),
+          H("td", { className: "n" }, pdNum(m.netSales)),
+          H("td", { className: "n" }, pdNum(m.grossProfit)),
+          H("td", { className: "p" }, pdPct(m.grossProfit, m.netSales)),
+          H("td", { className: "n" }, pdNum(m.opex)),
+          H("td", { className: "n" }, pdNum(m.netProfit)),
+          H("td", { className: "p" }, pdPct(m.netProfit, m.netSales)))),
+        H("tr", { className: "pd-grand" },
+          H("td", null, "الإجمالي"),
+          H("td", { className: "n" }, pdNum(annual.netSales)),
+          H("td", { className: "n" }, pdNum(annual.grossProfit)),
+          H("td", { className: "p" }, pdPct(annual.grossProfit, annual.netSales)),
+          H("td", { className: "n" }, pdNum(annual.opex)),
+          H("td", { className: "n" }, pdNum(annual.netProfit)),
+          H("td", { className: "p" }, pdPct(annual.netProfit, annual.netSales))))),
+    (notes || []).length ? H("div", { className: "pd-notes" },
+      H("div", { className: "pd-notes-h" }, "ملاحظات على الأداء"),
+      notes.map((n, i) => H("div", { className: "pd-note-r", key: i }, "• " + (n.text || n)))) : null
+  );
+}
+function PdCS({ groups, asOfLabel, companyName, which }) {
+  const cd = groups.customerDebt, cp = groups.customerPrepaid, sd = groups.supplierDebt, sp = groups.supplierPrepaid;
+  const showC = which !== "suppliers", showS = which !== "customers";
+  const netC = round2((cd.total || 0) - (cp.total || 0));
+  const netS = round2((sd.total || 0) - (sp.total || 0));
+  const kpis = [];
+  if (showC) kpis.push({ label: "أرصدة العملاء", value: pdNum(netC), sub: (cd.rows || []).length + " حساب" });
+  if (showS) kpis.push({ label: "أرصدة الموردين", value: pdNum(netS), sub: (sd.rows || []).length + " حساب" });
+  kpis.push({ label: "إجمالي الأرصدة", value: pdNum((showC ? netC : 0) + (showS ? netS : 0)), sub: "كما في " + asOfLabel });
+  const Table = ({ title, rows, total }) => H("div", { className: "pd-cs-block" },
+    H("div", { className: "pd-grp-h" }, title),
+    H("table", { className: "pd-t pd-t-cs" },
+      H("thead", null, H("tr", null, H("th", { style: { width: 34 } }, "م"), H("th", { className: "lbl" }, "اسم الحساب"), H("th", { className: "n" }, "الرصيد"))),
+      H("tbody", null,
+        (rows || []).map((r, i) => H("tr", { className: "pd-it", key: i },
+          H("td", { className: "i" }, String(i + 1)),
+          H("td", { className: "lbl" }, r.name),
+          H("td", { className: "n" }, pdNum(r.amount)))),
+        H("tr", { className: "pd-sub-t" }, H("td", { colSpan: 2 }, "الإجمالي"), H("td", { className: "n" }, pdNum(total))))));
+  return H(PdDoc, { width: 820, company: companyName, title: which === "customers" ? "كشف أرصدة العملاء" : which === "suppliers" ? "كشف أرصدة الموردين" : "كشف أرصدة العملاء والموردين", subtitle: "كما في " + asOfLabel, kpis },
+    H("div", { className: "pd-cs", style: { gridTemplateColumns: ((showC && showS) ? "1fr 1fr" : "1fr") } },
+      showC ? H(Table, { title: "العملاء — مدينون لنا", rows: cd.rows, total: cd.total }) : null,
+      showC && (cp.rows || []).length ? H(Table, { title: "دفعات مقدمة من العملاء (أرصدة دائنة)", rows: cp.rows, total: cp.total }) : null,
+      showS ? H(Table, { title: "الموردون — مدينون عليهم", rows: sd.rows, total: sd.total }) : null,
+      showS && (sp.rows || []).length ? H(Table, { title: "دفعات مقدمة للموردين (أرصدة مدينة)", rows: sp.rows, total: sp.total }) : null));
+}
+function PdPartners({ report, companyName, yearLabel }) {
+  const ps = (report && report.partners) || [];
+  const t = (report && report.totals) || {};
+  const kpis = [
+    { label: "الربح الموزع", value: pdNum(t.profitShare), sub: ps.length + " شريك" },
+    { label: "جاري الشركاء", value: pdNum(t.currentBal), sub: "أرصدة جاري الشركاء" },
+    { label: "صافي المستحق", value: pdNum(t.net), sub: "ربح + جاري + إضافة/سحب", tone: "alt" },
+    { label: "زكاة السنة", value: pdNum(t.zakat), sub: "من تقرير الزكاة" }
+  ];
+  return H(PdDoc, { width: 1160, company: companyName, title: "أرباح الشركاء وزكاة السنة المالية", subtitle: "عن سنة " + yearLabel, kpis },
+    H("table", { className: "pd-t" },
+      H("thead", null, H("tr", null,
+        H("th", { className: "lbl" }, "الشريك"),
+        H("th", { className: "p" }, "الحصة"),
+        H("th", { className: "n" }, "نصيبه من الربح"),
+        H("th", { className: "n" }, "جاري الشريك"),
+        H("th", { className: "n" }, "إضافة / سحب يدوي"),
+        H("th", { className: "n" }, "صافي المستحق له"),
+        H("th", { className: "n" }, "زكاة السنة"))),
+      H("tbody", null,
+        ps.map((p, i) => H("tr", { className: "pd-it", key: i },
+          H("td", { className: "lbl", style: { fontWeight: 700 } }, p.name),
+          H("td", { className: "p" }, (p.pct * 100).toFixed(1) + "%"),
+          H("td", { className: "n" }, pdNum(p.profitShare)),
+          H("td", { className: "n" }, pdNum(p.currentBal)),
+          H("td", { className: "n" }, pdNum(p.manual || 0)),
+          H("td", { className: "n" }, pdNum(p.net)),
+          H("td", { className: "n" }, pdNum(p.zakat)))),
+        H("tr", { className: "pd-grand" },
+          H("td", null, "الإجمالي"),
+          H("td", { className: "p" }, "100%"),
+          H("td", { className: "n" }, pdNum(t.profitShare)),
+          H("td", { className: "n" }, pdNum(t.currentBal)),
+          H("td", { className: "n" }, pdNum(t.manual)),
+          H("td", { className: "n" }, pdNum(t.net)),
+          H("td", { className: "n" }, pdNum(t.zakat)))))
+  );
+}
+
 const V = {
   ink:"#0A1B33", deep:"#0E2A52", blue:"#1F5FBF", brick:"#B4472C",
   bg:"#F6F7F9", line:"#E8EBF0", muted:"#68788C", soft:"#F1F4F9", brickSoft:"#FBEDE8"
