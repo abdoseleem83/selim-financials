@@ -367,7 +367,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.7";
+const APP_VERSION = "9.8";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -17349,7 +17349,11 @@ function MainApp({
       income_annual: "income_annual",
       balance: "balance",
       customers_suppliers: "customers_suppliers",
-      partners: "partners"
+      partners: "partners",
+      /* 9.8: زرار «تصدير PDF» في شاشة توزيع الأرباح كان بيروح للمسار القديم
+         (تصوير الجدول المعروض) فبيطلع الشكل القديم ومقطوع على الموبايل.
+         دلوقتي بيروح لنفس مستند PdDist بتاع التصدير المتعدد. */
+      profit_dist: "profit_dist"
     }[stmtTab] || null,
     pdfLandscape: stmtTab === "compare" || stmtTab === "home" || stmtTab === "trial" || stmtTab === "debtors_top" || stmtTab === "debtors_compare" || stmtTab === "expense_review" || stmtTab === "branch_income" || stmtTab === "partners" || stmtTab === "fixed_assets",
     buildPdfItems: (which, monthId) => {
