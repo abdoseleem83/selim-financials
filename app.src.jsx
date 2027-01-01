@@ -367,7 +367,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.1";
+const APP_VERSION = "9.2";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -6016,8 +6016,14 @@ async function exportMultiPdf({
       });
       const target = host.querySelector(".print-area") || host.firstElementChild;
       if (!target) continue;
-      target.classList.add(it.landscape ? "export-land" : "export-wide");
-      await new Promise(r => setTimeout(r, 120));
+      /* 9.2: مستندات pdoc ليها عرضها وتصميمها الخاص — قواعد export-land/export-wide
+         كانت بتفرض عليها 1250px فتمدّد الأعمدة ويبان فراغ بين البيان ورقمه.
+         بنسيب المستند بعرضه الطبيعي والورقة هي اللي تكبّره. */
+      const isPdoc = target.classList.contains("pdoc");
+      if (!isPdoc) {
+        target.classList.add(it.landscape ? "export-land" : "export-wide");
+        await new Promise(r => setTimeout(r, 120));
+      }
       // نفس علاج قص الأرقام في تصدير القائمة الواحدة: نصوّر العرض الحقيقي للمحتوى
       const tW = Math.max(target.scrollWidth, target.offsetWidth, target.getBoundingClientRect().width);
       const restoreCalm = target.classList.contains("pdoc") ? function () {} : calmPdfColors(target);
@@ -6041,6 +6047,17 @@ async function exportMultiPdf({
       // عيّنة بس عشان نعرف ارتفاع التذييل ونحجزه — الصور الحقيقية بأرقام
       // الصفحات بيتبنوا جوه addCanvasPages بعد ما يتحدد العدد الكلي
       const foot = await buildFooterImg(!!it.landscape, 1, 1);
+      /* 9.2: مستندات pdoc بتتحط في الورقة كاملة — بنحسب نسبة العرض اللي تخلّيها
+         تدخل في ارتفاع الصفحة (مش تتقص على صفحتين) وتسيب هوامش متساوية.
+         المستند نفسه بيفضل بعرضه الطبيعي، فالخط يكبر بدل ما الأعمدة تتمدد. */
+      let widthFrac = 1;
+      if (isPdoc) {
+        const uW = (it.landscape ? 297 : 210) - 14;
+        const uH = (it.landscape ? 210 : 297) - 14 - (foot ? uW * foot.ratio + 2 : 0);
+        /* سقف للتكبير: مستند قصير ما يتمدّدش لعرض الورقة كله فيبان فراغ جواه */
+        const capW = (0.30 * canvas.width) / uW;
+        widthFrac = Math.min(1, capW, (uH * canvas.width) / (canvas.height * uW));
+      }
       if (asImage) {
         payloads.push(await canvasToImageFile(canvas, it.title || `${fileName || "تقرير"} ${i + 1}`));
       } else if (merge) {
@@ -6051,9 +6068,9 @@ async function exportMultiPdf({
             unit: "mm",
             format: "a4"
           });
-          await addCanvasPages(mergedPdf, canvas, contImg, !!it.landscape, true, foot, fitMinOf(it), safeCuts);
+          await addCanvasPages(mergedPdf, canvas, contImg, !!it.landscape, true, foot, fitMinOf(it), safeCuts, widthFrac);
         } else {
-          await addCanvasPages(mergedPdf, canvas, contImg, !!it.landscape, false, foot, fitMinOf(it), safeCuts);
+          await addCanvasPages(mergedPdf, canvas, contImg, !!it.landscape, false, foot, fitMinOf(it), safeCuts, widthFrac);
         }
       } else {
         const pdf = new jsPDF({
@@ -6061,7 +6078,7 @@ async function exportMultiPdf({
           unit: "mm",
           format: "a4"
         });
-        await addCanvasPages(pdf, canvas, contImg, !!it.landscape, true, foot, fitMinOf(it), safeCuts);
+        await addCanvasPages(pdf, canvas, contImg, !!it.landscape, true, foot, fitMinOf(it), safeCuts, widthFrac);
         payloads.push(pdfToFile(pdf, it.title || `${fileName || "تقرير"} ${i + 1}`));
       }
     }
@@ -17274,7 +17291,8 @@ function MainApp({
         })
       });
       if (which.includes("income_monthly") && mFig) items.push({
-        landscape: false,
+        // 9.2: القوائم العريضة بتطلع أفقية في «تلقائي» — الاتجاه جزء من هوية كل تقرير
+        landscape: true,
         doc: true,
         title: `قائمة دخل شهر ${mLabel} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(DetailedIncomeStatement, {
@@ -17287,7 +17305,7 @@ function MainApp({
         })
       });
       if (which.includes("income_annual") && annualFigures) items.push({
-        landscape: false,
+        landscape: true,
         doc: true,
         title: `قائمة الدخل السنوي ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(DetailedIncomeStatement, {
@@ -17338,7 +17356,7 @@ function MainApp({
         });
       }
       if (which.includes("customers_suppliers")) items.push({
-        landscape: false,
+        landscape: true,
         title: `كشف أرصدة العملاء والموردين ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(CustomersSuppliersReport, {
           periods: sortedPeriods,
@@ -17350,7 +17368,7 @@ function MainApp({
         })
       });
       if (which.includes("cs_customers_only")) items.push({
-        landscape: false,
+        landscape: true,
         title: `كشف أرصدة العملاء ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(CustomersSuppliersReport, {
           periods: sortedPeriods,
@@ -17362,7 +17380,7 @@ function MainApp({
         })
       });
       if (which.includes("cs_suppliers_only")) items.push({
-        landscape: false,
+        landscape: true,
         title: `كشف أرصدة الموردين ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(CustomersSuppliersReport, {
           periods: sortedPeriods,
@@ -18450,7 +18468,8 @@ function PdCS({ groups, asOfLabel, companyName, which }) {
   const kpis = [];
   if (showC) kpis.push({ label: "أرصدة العملاء", value: pdNum(netC), sub: (cd.rows || []).length + " حساب" });
   if (showS) kpis.push({ label: "أرصدة الموردين", value: pdNum(netS), sub: (sd.rows || []).length + " حساب" });
-  kpis.push({ label: "إجمالي الأرصدة", value: pdNum((showC ? netC : 0) + (showS ? netS : 0)), sub: "كما في " + asOfLabel });
+  /* 9.2: في كشف نوع واحد الكارت التاني كان بيكرّر نفس الإجمالي — بيتحط في المجمّع بس */
+  if (showC && showS) kpis.push({ label: "إجمالي الأرصدة", value: pdNum((showC ? netC : 0) + (showS ? netS : 0)), sub: "كما في " + asOfLabel });
   const Table = ({ title, rows, total }) => H("div", { className: "pd-cs-block" },
     H("div", { className: "pd-grp-h" }, title),
     H("table", { className: "pd-t pd-t-cs" },
