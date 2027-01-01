@@ -2666,7 +2666,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.3";
+const APP_VERSION = "9.4";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -8051,7 +8051,9 @@ async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot
       pdf.addImage(headSlice.toDataURL("image/jpeg", 0.94), "JPEG", drawX, y, drawW, headMm);
       pdf.addImage(bodySlice.toDataURL("image/jpeg", 0.94), "JPEG", drawX, y + headMm + Math.max(0, slack) / 2, drawW, bodyMm);
     } else {
-      if (planned === 1 && drawnH < availMm - 6) y += (availMm - drawnH) / 2;
+      /* 9.4: المستند بيبدأ من أول الصفحة من فوق — التوسيط الرأسي كان بيسيب
+         فراغ أبيض فوق المستندات القصيرة (كشوف الأرصدة والشركاء) */
+
       pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", drawX, y, drawW, slicePx * mmPerPx * fitSc);
     }
     pageNums.push(pdf.internal.getCurrentPageInfo().pageNumber);
@@ -8353,8 +8355,9 @@ async function exportMultiPdf({
       if (isPdoc) {
         const uW = (it.landscape ? 297 : 210) - 14;
         const uH = (it.landscape ? 210 : 297) - 14 - (foot ? uW * foot.ratio + 2 : 0);
-        /* سقف للتكبير: مستند قصير ما يتمدّدش لعرض الورقة كله فيبان فراغ جواه */
-        const capW = (0.30 * canvas.width) / uW;
+        /* 9.4: المستند بيملا عرض الورقة كله (الكشوف القصيرة كانت بتطلع صغيرة
+           في نص الصفحة) — الارتفاع هو اللي بيحدد التكبير لو المستند طويل */
+        const capW = 1;
         /* المركز المالي طويل: بيملا عرض الورقة ويطلع في صفحتين بالكتير بخط أكبر،
            بدل ما يتصغّر عشان يدخل صفحة واحدة ويسيب فراغ على الجنبين */
         widthFrac = it.fillWidth ? Math.min(1, capW) : Math.min(1, capW, (uH * canvas.width) / (canvas.height * uW));
@@ -8955,6 +8958,13 @@ function ExportBtns({
   // اتجاه الـPDF: تلقائي (لكل قائمة اتجاهها المناسب) أو أفقي أو عمودي لكل القوائم — بيتحفظ على الجهاز
   const [orient, setOrientState] = useState(() => {
     try {
+      /* 9.4: تصفير مرة واحدة لاختيار الاتجاه المحفوظ على الجهاز — ممكن يكون
+         اتساب على «عمودي» من تجربة قديمة، والافتراضي المطلوب «تلقائي» */
+      if (!localStorage.getItem("pdfOrientV2")) {
+        localStorage.setItem("pdfOrientV2", "1");
+        localStorage.setItem("pdfOrient", "auto");
+        return "auto";
+      }
       return localStorage.getItem("pdfOrient") || "auto";
     } catch (e) {
       return "auto";
@@ -9537,7 +9547,7 @@ function DetailedIncomeStatement({
   const printId = "print-income";
   const ns = f.netSales || 1;
   const pct = v => `${(v / ns * 100).toFixed(2)}%`;
-  if (doc) return H(PdIncome, { f, title, periodLabel, sourceLabel, companyName });
+  if (doc) return H(PdIncome, { f, title, periodLabel, sourceLabel, companyName, partners });
   const XSection = ({
     text
   }) => /*#__PURE__*/React.createElement("tr", {
@@ -20609,8 +20619,14 @@ const PD_CSS = `
 .pd-notes-h{font-size:14px;font-weight:700;color:${PD.ink};margin-bottom:4px}
 .pd-note-r{font-size:13px;color:${PD.muted};line-height:1.65}
 .pd-cs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pd-cs2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.pd-cs2 .pd-t-cs td.n{width:140px}
 .pd-cs-block{break-inside:avoid}
 .pd-t-cs .pd-it td{font-size:14.5px;padding:5px 10px}
+.pd-dist{margin-top:12px;border:1px solid ${PD.line};border-radius:8px;overflow:hidden}
+.pd-dist-h{background:${PD.soft};color:${PD.ink};font-size:14.5px;font-weight:700;padding:7px 12px;border-bottom:1px solid ${PD.line}}
+.pd-t-dist thead th{font-size:13px;padding:6px 10px}
+.pd-t-dist .pd-it td{font-size:14px;padding:5px 10px}
 .pd-bs{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .pd-bs-h{background:${PD.soft};color:${PD.ink};font-size:15px;font-weight:700;padding:6px 10px;border-bottom:2px solid ${PD.ink};text-align:center}
 .pd-bs-t{width:100%;border-collapse:collapse}
@@ -20640,7 +20656,7 @@ function PdDoc({ width, company, title, subtitle, kpis, children }) {
         k.sub ? H("div", { className: "pd-kpi-s" }, k.sub) : null))) : null,
     H("div", null, children));
 }
-function PdIncome({ f, title, periodLabel, sourceLabel, companyName }) {
+function PdIncome({ f, title, periodLabel, sourceLabel, companyName, partners }) {
   const ns = f.netSales || 0;
   const rows = [];
   const sec = label => rows.push({ k: "sec", label });
@@ -20701,7 +20717,27 @@ function PdIncome({ f, title, periodLabel, sourceLabel, companyName }) {
       H("tr", { className: "pd-grand" },
         H("td", { colSpan: 2 }, "صافي الربح"),
         H("td", { className: "n" }, pdNum(f.netProfit)),
-        H("td", { className: "p" }, pdPct(f.netProfit, ns)))))
+        H("td", { className: "p" }, pdPct(f.netProfit, ns))))),
+    /* 9.5: قسم توزيع الأرباح على الشركاء اللي كان في آخر قائمة الدخل القديمة —
+       اتشال بالغلط لما اتغيّر شكل المستند، ورجع بنفس الأعمدة */
+    (partners && partners.length) ? H("div", { className: "pd-dist" },
+      H("div", { className: "pd-dist-h" }, "توزيع الأرباح على الشركاء"),
+      H("table", { className: "pd-t pd-t-dist" },
+        H("thead", null, H("tr", null,
+          H("th", { style: { width: 26 } }, "م"),
+          H("th", { className: "lbl" }, "الشريك"),
+          H("th", { className: "p" }, "النسبة"),
+          H("th", { className: "n" }, "نصيبه من الربح"))),
+        H("tbody", null,
+          partners.map((p, i) => H("tr", { key: i, className: "pd-it" },
+            H("td", { className: "i" }, i + 1),
+            H("td", { className: "lbl" }, p.name),
+            H("td", { className: "p" }, (p.pct * 100).toFixed(2) + "%"),
+            H("td", { className: "n" }, pdNum(f.netProfit * p.pct)))),
+          H("tr", { className: "pd-sub-t" },
+            H("td", { colSpan: 2 }, "إجمالي الموزّع على الشركاء"),
+            H("td", { className: "p" }, "100%"),
+            H("td", { className: "n" }, pdNum((partners || []).reduce((s2, p) => s2 + f.netProfit * p.pct, 0))))))) : null
   );
 }
 
@@ -20845,6 +20881,31 @@ function PdCS({ groups, asOfLabel, companyName, which }) {
           H("td", { className: "lbl" }, r.name),
           H("td", { className: "n" }, pdNum(r.amount)))),
         H("tr", { className: "pd-sub-t" }, H("td", { colSpan: 2 }, "الإجمالي"), H("td", { className: "n" }, pdNum(total))))));
+  /* 9.6: كشف العملاء بجدولين جنب بعض (٣ أعمدة لكل واحد: م / اسم العميل / المبلغ)
+     والترقيم متسلسل عبرهم — الورقة الأفقي بتشيل ضعف السطور في نفس المساحة */
+  const TwinTable = ({ title, rows, total, label }) => {
+    const list = rows || [];
+    const half = Math.ceil(list.length / 2);
+    const part = (items, start) => H("table", { className: "pd-t pd-t-cs" },
+      H("thead", null, H("tr", null,
+        H("th", { style: { width: 34 } }, "م"),
+        H("th", { className: "lbl" }, "اسم العميل"),
+        H("th", { className: "n" }, "المبلغ"))),
+      H("tbody", null, items.map((r, i) => H("tr", { className: "pd-it", key: i },
+        H("td", { className: "i" }, String(start + i)),
+        H("td", { className: "lbl" }, r.name),
+        H("td", { className: "n" }, pdNum(r.amount))))));
+    return H("div", null,
+      H("div", { className: "pd-grp-h" }, title),
+      H("div", { className: "pd-cs2" }, part(list.slice(0, half), 1), part(list.slice(half), half + 1)),
+      H("div", { className: "pd-grandline", style: { marginTop: 10 } }, H("span", null, "إجمالي " + (label || "أرصدة العملاء")), H("span", null, pdNum(total))));
+  };
+  if (which === "customers" && (cd.rows || []).length > 1) {
+    return H(PdDoc, { width: 1100, company: companyName, title: "كشف أرصدة العملاء", subtitle: "كما في " + asOfLabel, kpis },
+      H(TwinTable, { title: "العملاء — مدينون لنا", rows: cd.rows, total: cd.total, label: "أرصدة العملاء" }),
+      (cp.rows || []).length ? H("div", { style: { marginTop: 12 } },
+        H(TwinTable, { title: "دفعات مقدمة من العملاء (أرصدة دائنة)", rows: cp.rows, total: cp.total, label: "دفعات مقدمة من العملاء" })) : null);
+  }
   return H(PdDoc, { width: 820, company: companyName, title: which === "customers" ? "كشف أرصدة العملاء" : which === "suppliers" ? "كشف أرصدة الموردين" : "كشف أرصدة العملاء والموردين", subtitle: "كما في " + asOfLabel, kpis },
     H("div", { className: "pd-cs", style: { gridTemplateColumns: ((showC && showS) ? "1fr 1fr" : "1fr") } },
       showC ? H(Table, { title: "العملاء — مدينون لنا", rows: cd.rows, total: cd.total }) : null,
