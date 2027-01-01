@@ -2666,7 +2666,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.2";
+const APP_VERSION = "9.3";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -7861,7 +7861,7 @@ function computeSafeCuts(el, canvas) {
 }
 
 // يقسّم صورة قائمة على صفحات PDF مع ترويسة "تابع"
-async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot, fitMin = 0, safeCuts = null, widthFrac = 1, majorOnly = false, headerPx = 0) {
+async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot, fitMin = 0, safeCuts = null, widthFrac = 1, majorOnly = false, headerPx = 0, fillPages = false) {
   const margin = 7;
   const contHeaderMm = 9;
   let rendered = 0;
@@ -7931,7 +7931,7 @@ async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot
      أقل امتلاءً. غير كده الصفحة الأولى كانت بتطلع نصها فاضي. */
   /* 8.29: لو المستند أكتر من صفحة، بنوزّع المحتوى بالتساوي على الصفحات —
      مفيش صفحة زحمة وصفحة سطرين. */
-  const balanced = planned > 1;
+  const balanced = planned > 1 && !fillPages;
   while (rendered < canvas.height) {
     // أضف الصفحة أولاً بالاتجاه الصحيح ثم اقرأ أبعادها (مهم عند خلط أفقي/طولي)
     if (!(isFirstStatement && pageNo === 1)) {
@@ -8355,7 +8355,9 @@ async function exportMultiPdf({
         const uH = (it.landscape ? 210 : 297) - 14 - (foot ? uW * foot.ratio + 2 : 0);
         /* سقف للتكبير: مستند قصير ما يتمدّدش لعرض الورقة كله فيبان فراغ جواه */
         const capW = (0.30 * canvas.width) / uW;
-        widthFrac = Math.min(1, capW, (uH * canvas.width) / (canvas.height * uW));
+        /* المركز المالي طويل: بيملا عرض الورقة ويطلع في صفحتين بالكتير بخط أكبر،
+           بدل ما يتصغّر عشان يدخل صفحة واحدة ويسيب فراغ على الجنبين */
+        widthFrac = it.fillWidth ? Math.min(1, capW) : Math.min(1, capW, (uH * canvas.width) / (canvas.height * uW));
       }
       if (asImage) {
         payloads.push(await canvasToImageFile(canvas, it.title || `${fileName || "تقرير"} ${i + 1}`));
@@ -8367,9 +8369,9 @@ async function exportMultiPdf({
             unit: "mm",
             format: "a4"
           });
-          await addCanvasPages(mergedPdf, canvas, contImg, !!it.landscape, true, foot, fitMinOf(it), safeCuts, widthFrac);
+          await addCanvasPages(mergedPdf, canvas, contImg, !!it.landscape, true, foot, fitMinOf(it), safeCuts, widthFrac, false, 0, !!it.fillPages);
         } else {
-          await addCanvasPages(mergedPdf, canvas, contImg, !!it.landscape, false, foot, fitMinOf(it), safeCuts, widthFrac);
+          await addCanvasPages(mergedPdf, canvas, contImg, !!it.landscape, false, foot, fitMinOf(it), safeCuts, widthFrac, false, 0, !!it.fillPages);
         }
       } else {
         const pdf = new jsPDF({
@@ -8377,7 +8379,7 @@ async function exportMultiPdf({
           unit: "mm",
           format: "a4"
         });
-        await addCanvasPages(pdf, canvas, contImg, !!it.landscape, true, foot, fitMinOf(it), safeCuts, widthFrac);
+        await addCanvasPages(pdf, canvas, contImg, !!it.landscape, true, foot, fitMinOf(it), safeCuts, widthFrac, false, 0, !!it.fillPages);
         payloads.push(pdfToFile(pdf, it.title || `${fileName || "تقرير"} ${i + 1}`));
       }
     }
@@ -19620,6 +19622,8 @@ function MainApp({
       if (which.includes("balance") && bFig) items.push({
         landscape: true,
         fitMin: 0.8,
+        fillWidth: true,
+        fillPages: true,
         title: `المركز المالي شهر ${mLabel} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(BalanceSheet, {
           doc: true,
@@ -20607,6 +20611,18 @@ const PD_CSS = `
 .pd-cs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pd-cs-block{break-inside:avoid}
 .pd-t-cs .pd-it td{font-size:14.5px;padding:5px 10px}
+.pd-bs{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.pd-bs-h{background:${PD.soft};color:${PD.ink};font-size:15px;font-weight:700;padding:6px 10px;border-bottom:2px solid ${PD.ink};text-align:center}
+.pd-bs-t{width:100%;border-collapse:collapse}
+.pd-bs-t td{padding:2.5px 9px;font-size:14px;line-height:1.3;border-bottom:1px solid #EFF3F8}
+.pd-bs-t td.n{text-align:right;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;width:132px}
+.pd-bs-sec td{background:${PD.ink};color:#fff;font-size:14.5px;font-weight:700;padding:4px 9px;border-bottom:0}
+.pd-bs-grp td{background:${PD.soft};color:${PD.ink};font-size:14px;font-weight:700;padding:3.5px 9px;border-bottom:1px solid ${PD.line}}
+.pd-bs-it td{font-size:14px}
+.pd-bs-sub td{background:#F7FAFF;font-size:14.5px;font-weight:700;border-top:1.5px solid ${PD.ink};border-bottom:1px solid ${PD.line}}
+.pd-bs-note td{font-size:11.5px;color:${PD.muted};line-height:1.45}
+.pd-bs-total td{background:${PD.ink};color:#fff;font-size:15px;font-weight:700;padding:5px 9px}
+.pd-bs-foot{margin-top:9px;border:1px solid ${PD.line};border-radius:8px;padding:6px 10px;font-size:12.5px;color:${PD.ink};background:#F7FAFF;text-align:center}
 `;
 function PdStyle() {
   return H("style", { dangerouslySetInnerHTML: { __html: PD_CSS } });
@@ -20698,24 +20714,74 @@ function PdGroup({ title, rows, total, totalLabel, emptyText }) {
     H("div", { className: "pd-grp-t" }, H("span", null, totalLabel || "الإجمالي"), H("span", null, pdNum(total))));
 }
 function PdBalance({ f, periodLabel, companyName }) {
-  const kpis = [
-    { label: "إجمالي الأصول", value: pdNum(f.totalAssets), sub: "متداولة " + pdNum(f.currentAssets) },
-    { label: "إجمالي الخصوم", value: pdNum(f.totalLiab), sub: "غير متداولة " + pdNum(f.nonCurrentLiab || 0) },
-    { label: "حقوق الملكية", value: pdNum(f.totalEquity), sub: "شاملة ربح الفترة" },
-    { label: "الفرق (أصول − خصوم وملكية)", value: pdNum(f.balanceDiff || 0), sub: (Math.abs(f.balanceDiff || 0) < 0.01 ? "الميزان متوازن" : "فرق محتاج مراجعة"), tone: Math.abs(f.balanceDiff || 0) < 0.01 ? "alt" : "brk" }
+  /* 9.3: المركز المالي رجع لبنية النسخة القديمة اللي بيعتمدها: مجموعات مرقّمة،
+     وكل بند بسطر إجمالي واحد (ذمم العملاء سطر، الموردون سطر، المخازن سطر…)،
+     والخزائن بس هي اللي بند لكل صندوق. مفيش كروت فوق ولا تفصيل لأسماء العملاء. */
+  const bg = f.balanceGroups || {};
+  const eq = f.equityAccountRows || [];
+  const capital = eq.filter(r => equityBucketOf(r) === "capital");
+  const retained = eq.filter(r => equityBucketOf(r) === "retained");
+  const drawings = eq.filter(r => equityBucketOf(r) === "partners");
+  const sum = a => (a || []).reduce((x, r) => x + r.amount, 0);
+  const strip = t => String(t || "").replace(/^[أ-ي]+ً?:\s*/, "");
+  const sec = text => ({ t: "sec", text });
+  const grp = k => {
+    const g = bg[k];
+    if (!g || !(g.rows || []).length) return [];
+    return [
+      { t: "grp", text: g.title },
+      ...(g.rows || []).map(r => ({ t: "it", name: r.name, v: r.amount })),
+      { t: "sub", text: "إجمالي " + strip(g.title), v: g.total }
+    ];
+  };
+  const grps = keys => keys.flatMap(k => grp(k));
+  const assetsRows = [
+    sec("الأصول الثابتة"),
+    ...((bg.noncurrent && (bg.noncurrent.rows || []).length) ? (bg.noncurrent.rows || []).map(r => ({ t: "it", name: r.name, v: r.amount })) : [{ t: "it", name: "لا توجد أصول ثابتة مسجّلة", v: null }]),
+    { t: "sub", text: "إجمالي الأصول الثابتة", v: f.nonCurrentAssets },
+    sec("الأصول المتداولة"),
+    ...grps(["treasury", "custody", "banks", "receivables", "supplierPrepaid", "inventory", "advances", "deposits", "otherDebtors"]),
+    { t: "sub", text: "إجمالي الأصول المتداولة", v: f.currentAssets }
   ];
-  return H(PdDoc, { width: 1160, company: companyName, title: "المركز المالي", subtitle: periodLabel, kpis },
-    H("div", { className: "pd-cols" },
+  const capSum = sum(capital);
+  const retRows = f.priorYearsRetained ? [...retained, { name: "أرباح محتجزة من فترات سابقة (من الأرصدة الافتتاحية في الميزان)", amount: f.priorYearsRetained }] : (retained.length ? retained : [{ name: "أرباح محتجزة من سنوات سابقة", amount: 0 }]);
+  const liabRows = [
+    sec("الخصوم"),
+    ...grps(["suppliersPayable", "customerPrepaidLiab", "otherCreditors"]),
+    { t: "sub", text: "إجمالي الخصوم", v: f.totalLiab },
+    sec("حقوق الملكية"),
+    { t: "grp", text: "رأس المال" },
+    ...capital.map(r => ({ t: "it", name: r.name, v: r.amount })),
+    { t: "sub", text: "إجمالي رأس المال", v: capSum },
+    { t: "grp", text: "أرباح محتجزة سنوات سابقة" },
+    ...retRows.map(r => ({ t: "it", name: r.name, v: r.amount })),
+    { t: "sub", text: "إجمالي أرباح محتجزة سنوات سابقة", v: sum(retained) + (f.priorYearsRetained || 0) },
+    ...(f.profitClosed ? [{ t: "note", text: "ربح الفترة (" + pdNum(f.netProfit) + ") مقفّل على جاري الشركاء — ظاهر كمعلومة بس ومش محسوب في حقوق الملكية" }] : [{ t: "plain", text: "أرباح الفترة الجارية (من بداية السنة)", v: f.netProfit }]),
+    ...(drawings.length ? [{ t: "grp", text: "جاري الشركاء" }, ...drawings.map(r => ({ t: "it", name: r.name, v: r.amount })), { t: "sub", text: "إجمالي جاري الشركاء", v: sum(drawings) }] : []),
+    { t: "sub", text: "إجمالي حقوق الملكية", v: f.totalEquity }
+  ];
+  const diff = f.balanceDiff || 0;
+  const Tbl = ({ rows, totalLabel, total }) => H("table", { className: "pd-bs-t" },
+    H("tbody", null,
+      rows.map((x, i) => {
+        if (x.t === "sec") return H("tr", { className: "pd-bs-sec", key: i }, H("td", { colSpan: 2 }, x.text));
+        if (x.t === "grp") return H("tr", { className: "pd-bs-grp", key: i }, H("td", { colSpan: 2 }, x.text));
+        if (x.t === "note") return H("tr", { className: "pd-bs-note", key: i }, H("td", { colSpan: 2 }, x.text));
+        if (x.t === "sub") return H("tr", { className: "pd-bs-sub", key: i }, H("td", null, x.text), H("td", { className: "n" }, pdNum(x.v)));
+        if (x.t === "plain") return H("tr", { className: "pd-bs-it", key: i }, H("td", null, x.text), H("td", { className: "n" }, pdNum(x.v)));
+        return H("tr", { className: "pd-bs-it", key: i }, H("td", null, x.name), H("td", { className: "n" }, x.v === null || x.v === undefined ? "" : pdNum(x.v)));
+      }),
+      H("tr", { className: "pd-bs-total" }, H("td", null, totalLabel), H("td", { className: "n" }, pdNum(total)))));
+  return H(PdDoc, { width: 1160, company: companyName, title: "المركز المالي", subtitle: periodLabel },
+    H("div", { className: "pd-bs" },
       H("div", null,
-        H(PdGroup, { title: "الأصول المتداولة", rows: f.assetCurrentRows, total: f.currentAssets, totalLabel: "إجمالي الأصول المتداولة" }),
-        H(PdGroup, { title: "الأصول غير المتداولة", rows: f.assetNoncurrentRows, total: f.nonCurrentAssets, totalLabel: "إجمالي الأصول غير المتداولة" }),
-        H("div", { className: "pd-grandline" }, H("span", null, "إجمالي الأصول"), H("span", null, pdNum(f.totalAssets)))),
+        H("div", { className: "pd-bs-h" }, "الأصول"),
+        H(Tbl, { rows: assetsRows, totalLabel: "إجمالي الأصول", total: f.totalAssets })),
       H("div", null,
-        H(PdGroup, { title: "الخصوم المتداولة", rows: f.liabilityCurrentRows, total: (f.liabilityCurrentRows || []).reduce((s, r) => s + (r.amount || 0), 0), totalLabel: "إجمالي الخصوم المتداولة" }),
-        H(PdGroup, { title: "الخصوم غير المتداولة", rows: f.liabilityNoncurrentRows, total: (f.liabilityNoncurrentRows || []).reduce((s, r) => s + (r.amount || 0), 0), totalLabel: "إجمالي الخصوم غير المتداولة" }),
-        H(PdGroup, { title: "حقوق الملكية", rows: f.equityAccountRows, total: f.totalEquity, totalLabel: "إجمالي حقوق الملكية" }),
-        H("div", { className: "pd-grandline" }, H("span", null, "إجمالي الخصوم وحقوق الملكية"), H("span", null, pdNum((f.totalLiab || 0) + (f.totalEquity || 0))))))
-  );
+        H("div", { className: "pd-bs-h" }, "الخصوم وحقوق الملكية"),
+        H(Tbl, { rows: liabRows, totalLabel: "إجمالي الخصوم وحقوق الملكية", total: (f.totalLiab || 0) + (f.totalEquity || 0) }))),
+    H("div", { className: "pd-bs-foot" },
+      Math.abs(diff) < 0.01 ? "✔ فرق الميزانية = صفر (الأصول = الخصوم + حقوق الملكية)" : "⚠ فرق الميزانية = " + pdNum(diff) + " — محتاج مراجعة"));
 }
 function PdDash({ company, year, monthly, activeMonths, annual, notes }) {
   const lastTwo = (activeMonths || []).slice(-2);
