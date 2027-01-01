@@ -18980,7 +18980,7 @@ function MainApp({
       boxShadow: "0 -6px 18px rgba(11,42,91,0.07)",
       paddingBottom: "env(safe-area-inset-bottom, 0px)"
     },
-    className: "no-print selim-bnav"
+    className: "no-print selim-bnav" + ((step === "upload" || step === "zakat") ? " hide" : "")
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 720,
@@ -19063,6 +19063,8 @@ function MainApp({
     onCompanies: () => setScreen("companies"),
     onUpload: () => setStep("upload"),
     activeId: activePeriodId,
+    archiveYears: isOwner ? availableYears : null,
+    onArchiveYear: isOwner ? (yr => archiveYear(yr)) : null,
     onReport: k => { setStmtTab(k); setStep("statements"); },
     onClassify: id => { if (id) { setActivePeriodId(id); const pp2 = sortedPeriods.find(x => x.id === id); if (pp2) setSelectedYear(pp2.year); } setMonthTab("cls"); setStep("month"); }
   }), step === "month" && active && /*#__PURE__*/React.createElement(window.V12Month, {
@@ -19918,6 +19920,13 @@ function MainApp({
     readOnly: readOnly,
     savedClass: savedClass,
     companyName: active.name
+  }), (step === "upload" || step === "zakat") && active && /*#__PURE__*/React.createElement(V12Nav, {
+    active: step,
+    onHome: function(){ setStep("home"); },
+    onLibrary: function(){ setStep("library"); },
+    onUpload: function(){ setStep("upload"); },
+    onZakat: function(){ setStep("zakat"); },
+    onCompanies: function(){ setScreen("companies"); }
   })));
 }
 
@@ -20636,6 +20645,12 @@ body.v12on .v12sticky ~ div .tbl-scroll:before{content:"";position:absolute;top:
 .v12fab{background:#E8A93A !important;color:#2B1D00 !important;border-radius:20px !important}
 .v12icb{border-radius:14px}
 .v12nav button.on{background:#1F5FBF;color:#fff;border-radius:16px}
+.selim-bnav.hide{display:none !important}
+.v12nav button.up{background:#E4EDFB;color:#1F5FBF;border-radius:16px;font-weight:800}
+.v12nav button.up.on{background:#0E2A52;color:#fff;box-shadow:0 6px 14px rgba(14,42,82,.28)}
+.v12arch{display:flex;align-items:center;gap:8px;width:100%;background:#fff;border:1px solid #E8EBF0;border-radius:16px;padding:10px 12px;margin-top:10px;color:#0E2A52;font-weight:700;font-size:12px;cursor:pointer;font-family:${FONT}}
+.v12arch .i{width:30px;height:30px;border-radius:10px;background:#E4EDFB;color:#1F5FBF;display:flex;align-items:center;justify-content:center;flex:0 0 30px}
+.v12arch .s{font-size:10.5px;font-weight:600;color:#68788C}
 .v12nav button svg{width:20px;height:20px;flex:0 0 20px}
 `;
 
@@ -20673,11 +20688,12 @@ function V12Nav(p){
   const items = [
     ["home", "الشهر", P.grid, p.onHome],
     ["library", "التقارير", P.file, p.onLibrary],
+    ["upload", "رفع ميزان", P.plus, p.onUpload],
     ["zakat", "الزكاة", P.bank, p.onZakat],
     ["companies", "الشركات", P.layers, p.onCompanies]
   ];
   return H("nav", { className: "v12nav no-print" }, items.map(function(it){
-    return H("button", { key: it[0], className: a === it[0] ? "on" : "", onClick: it[3] || null, disabled: !it[3] },
+    return H("button", { key: it[0], className: (a === it[0] ? "on " : "") + (it[0] === "upload" ? "up" : ""), onClick: it[3] || null, disabled: !it[3] },
       H("svg", { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: it[2] })),
       it[1]);
   }));
@@ -20901,6 +20917,14 @@ function V12CompanyHome(p){
         H("div", { className: "ib gold", style: { background: V.brickSoft, color: V.brick } }, H("svg", { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.bank }))),
         H("div", { style: { flex: 1 } }, H("div", { className: "nm" }, "الزكاة " + p.year), H("div", { className: "mt" }, "الوعاء والنصاب وحصص الشركاء")),
         H("span", { style: { color: "#B9C7DA" } }, H("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.chev })))),
+      p.onArchiveYear && p.archiveYears && p.archiveYears.length ? H("div", null, p.archiveYears.map(function(yr){
+        var n = periods.filter(function(x){ return x.year === yr; }).length;
+        return H("button", { key: yr, className: "v12arch", onClick: function(){ p.onArchiveYear(yr); } },
+          H("div", { className: "i" }, H("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: "M3 7h18v4H3zM5 11v9h14v-9M10 15h4" }))),
+          H("div", { style: { flex: 1, textAlign: "right" } },
+            H("div", null, "أرشفة سنة " + yr),
+            H("div", { className: "s" }, n + " شهر — نقل السنة كلها للأرشيف واسترجاعها في أي وقت")));
+      })) : null,
       H("div", { className: "v12note" }, "كل شهر بيحتفظ بميزانه وتصنيفه وقوائمه. اختار شهر من الشريط أو من «كل الشهور».")));
 }
 
@@ -21059,6 +21083,7 @@ function withNav(Comp, active){
         onHome: props.onNavHome || (active === "home" ? function(){} : null),
         onLibrary: props.onLibrary || props.onOpenLibrary || (active === "library" ? function(){} : null),
         onZakat: props.onZakat,
+        onUpload: props.onUpload,
         onCompanies: props.onCompanies
       }));
   };
