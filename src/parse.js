@@ -1,4 +1,4 @@
-import { round2, equityBucketOf, arMatch, cleanAccName, parseAmountCell, parseSignedNum, numericFromCell, guessCategory, computeFigures, acctKey } from "./calc.js";
+import { round2, equityBucketOf, arMatch, cleanAccName, parseAmountCell, parseSignedNum, numericFromCell, guessCategory, computeFigures, acctKey, isInventoryRow } from "./calc.js";
 /* قراءة ملفات الإكسل وحساب الزكاة — كود خالص من غير React ولا DOM.
  *
  * ده المكان اللي البيانات بتدخل منه للتطبيق: أي غلط هنا معناه أرقام غلط في
@@ -319,7 +319,7 @@ export function leavesToRows(parsed, classMap, savedMap) {
     let cat = category;
     if (!manuallyClassified) {
       // حسابات لا تدخل القوائم: التحويلات بين المخازن، والتغيير في المخزون (قيود تسوية)
-      if (/تحويلات داخلة|تحويلات خارجة|تحويل بين المخازن|التحويلات بين المخازن/.test(path)) cat = "ignore";else if (/التغيير في المخزون|المخزون الحالي \(متاجرة\)|مخزون اول المدة/.test(path)) cat = "ignore";
+      if (arMatch(/تحويلات داخلة|تحويلات خارجة|تحويل بين المخازن|التحويلات بين المخازن/, path)) cat = "ignore";else if (arMatch(/التغيير في المخزون|المخزون الحالي \(متاجرة\)|مخزون اول المدة/, path)) cat = "ignore";
       // بنود قائمة الدخل التفصيلية لازم تتفصل عن بعضها
       else if (/مردود|مرتجع/.test(path) && /مبيعات|مبيع/.test(path)) cat = "sales_returns";else if (/خصم.*مسموح|خصم مسموح|خصومات مسموح/.test(path)) cat = "sales_discounts";else if (/مردود|مرتجع/.test(path) && /مشتريات|مشتري/.test(path)) cat = "purchase_returns";else if (/المبيعات|مبيعات/.test(path) && !/مردود|مرتجع|تكلفة|مقابل/.test(path) && (category === "revenue" || /ايرادات متاجرة|إيرادات متاجرة/.test(path))) cat = "revenue";else if (/مشتريات|بضاعة مشتراة/.test(path) && !/مردود|مرتجع/.test(path)) cat = "purchases";else if (/خصم مكتسب/.test(path)) cat = "other_income";
     }
@@ -607,7 +607,7 @@ export function buildFlatParsed(rawRows, mapping) {
     code
   }) => {
     if (isParentCode(code)) return;
-    const num = idx => idx >= 0 ? parseFloat(row[idx]) || 0 : 0;
+    const num = idx => idx >= 0 ? numericFromCell(row[idx]) || 0 : 0;
     const movDebit = num(mapping.debit);
     const movCredit = num(mapping.credit);
     const openDebit = num(mapping.openingDebit);
@@ -868,7 +868,7 @@ export function buildZakatItems(f, rows, mkId) {
   // قبل كده التفاصيل كانت من balanceGroups.inventory اللي بيطابق «مخزن» كمان،
   // فحساب زي «ايجار مقدم مخزن البرج» كان بيدخل في تفاصيل المخزون (وهو مش مخزون)
   // ويظهر في بند «المدينون الآخرون» في نفس الوقت — تفاصيل ما بتجمعش على الإجمالي.
-  const invSrc = srcOf((rows || []).filter(r => (r.category === "asset_current" || r.category === "asset_noncurrent") && arMatch(/مخزون|بضاعة|بضائع/, r.name) && !arMatch(/متاجرة|تحويل|أول المدة/, r.name)).map(r => ({
+  const invSrc = srcOf((rows || []).filter(isInventoryRow).map(r => ({
     name: r.name,
     code: r.code,
     amount: (r.debit || 0) - (r.credit || 0)

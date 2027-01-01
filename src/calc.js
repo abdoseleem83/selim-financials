@@ -60,6 +60,15 @@ export function arMatch(re, text) {
   return normRe(re).test(normAr(text));
 }
 
+/* v8.20: بحث عربي — «احمد» يلاقي «أحمد» و«فاطمه» تلاقي «فاطمة»، والأرقام العربية (٠١٢) تتطابق مع اللاتينية */
+function arIncludes(text, q) {
+  const t = String(text == null ? "" : text);
+  const s = String(q == null ? "" : q).trim();
+  if (!s) return true;
+  if (t.includes(s)) return true;
+  return normAr(normalizeDigits(t)).includes(normAr(normalizeDigits(s)));
+}
+
 /* مفتاح الحساب: الكود لو موجود، وإلا الاسم.
  * لازم يكون الكود هو الأساس عشان حسابين بنفس الاسم في فرعين مختلفين
  * مايتلغبطوش — لا في التصنيف ولا في بنود الزكاة. */
@@ -117,6 +126,35 @@ export function equityBucketOf(r) {
   if (arMatch(/محتجز|مرحل|أرباح سابقة/, t)) return "retained";
   if (arMatch(/جاري|مسحوب|سحب|مدفوعات|موزع|توزيع/, t)) return "partners";
   return "capital";
+}
+
+/* هل أرباح الفترة مقفّلة على جاري الشركاء؟
+ *
+ * برامج الحسابات كتير بتعمل قيد إقفال/توزيع بتحوّل ربح الفترة على جاري الشركاء،
+ * لكن ميزان المراجعة بيفضل شايل حركة الأرباح والخسائر زي ما هي. ساعتها الربح
+ * موجود مرتين في حقوق الملكية: مرة كربح فترة، ومرة جوه رصيد جاري الشركاء —
+ * وحقوق الملكية تطلع أكبر من الحقيقة بفرق = الربح بالظبط، والميزانية ما تتزنش.
+ *
+ * الكشف من الميزان نفسه من غير أي إعداد يدوي: حركة جاري الشركاء خلال السنة
+ * (رصيد آخر المدة − رصيد أول المدة) بتتقارن بربح السنة. لو الاتنين متساويين في
+ * حدود 1% (وبحد أدنى 1000 جنيه) يبقى الربح اتحوّل على الجاري ومش بنضيفه تاني.
+ * بيرجّع الأرقام اللي اتقارنت عشان تتعرض للمستخدم بدل ما القرار يبقى صندوق أسود. */
+export function profitClosedInPartners(periodRows, equityAccountRows, ytdProfit, hasOpening) {
+  const r2 = n => Math.round(n * 100) / 100;
+  const partners = (equityAccountRows || []).filter(r => equityBucketOf(r) === "partners");
+  const end = r2(partners.reduce((s, r) => s + r.amount, 0));
+  if (!hasOpening) return { closed: false, end, open: null, move: null, tol: null };
+  let open = 0;
+  (periodRows || []).forEach(r => {
+    if (r.category !== "equity" || equityBucketOf(r) !== "partners") return;
+    open += -(r.opening || 0); // الرصيد الافتتاحي مخزّن بإشارة: موجب = مدين
+  });
+  open = r2(open);
+  const move = r2(end - open);
+  const profit = Number(ytdProfit) || 0;
+  const tol = Math.min(Math.max(1000, Math.abs(profit) * 0.01), Math.abs(profit) / 2);
+  const closed = Math.abs(profit) > 0 && Math.abs(move - profit) <= tol;
+  return { closed, end, open, move, tol };
 }
 
 // الأرقام في ملفات الإكسل العربية بتيجي بأشكال كتير: أرقام هندية (٠١٢٣ / ۰۱۲۳)،
@@ -193,6 +231,32 @@ export function parseSignedNum(raw) {
   const v = numericFromCell(s);
   return isNaN(v) ? 0 : v;
 }
+/* 8.30: حساب مخزون = بنفس منطق الميزانية: التصنيف اليدوي، ثم الأب في الشجرة، ثم اسم الحساب */
+export function isInventoryRow(r) {
+  if (r.category !== "asset_current" && r.category !== "asset_noncurrent") return false;
+  if (r.subtype || arMatch(/متاجرة|تحويل|أول المدة/, r.name)) return false;
+  if (r.bsGroup) return r.bsGroup === "inventory";
+  for (const a of r.chain || []) {
+    const n = a.name || "";
+    if (arMatch(/مدينين|مدينون|ارصدة مدينة|أرصدة مدينة/, n) || arMatch(/^\s*(ال)?(صندوق|صناديق|خزينة|خزائن|خزنة|نقدية|نقديه|بنوك|بنك)\s*$/, n)) return false;
+    if (arMatch(/^\s*(ال)?(مخزون|مخازن|بضاعة|بضائع)(\s|$)/, n)) return true;
+  }
+  return arMatch(/مخزون|بضاعة|بضائع/, r.name);
+}
+
+/* 8.30: استهلاك المرافق (كهرباء/مياه…) مصروف تشغيل مش إهلاك أصول */
+export function isDepreciationName(n) {
+  return arMatch(/إهلاك|استهلاك/, n || "") && !arMatch(/استهلاك\s*(ال)?(كهربا|مياه|ماء|غاز|وقود|سولار|بنزين|تليفون|انترنت|إنترنت)/, n || "");
+}
+
+/* 8.30: ترتيب ملفات الرفع المجمع: السنة ثم اسم الشهر لو موجودين في اسم الملف */
+export function fileMonthKey(name) {
+  const t = normAr(normalizeDigits(name));
+  const m = ["يناير", "فبراير", "مارس", "ابريل", "مايو", "يونيو", "يوليو", "اغسطس", "سبتمبر", "اكتوبر", "نوفمبر", "ديسمبر"].findIndex(x => t.includes(normAr(x)));
+  const y = /20\d\d/.exec(t);
+  return m < 0 ? 0 : (y ? Number(y[0]) : 0) * 100 + m + 1;
+}
+
 export function computeFigures(rows, openingInventory, forcedCogsMethod) {
   // للمركز المالي: نستخدم رصيد نهاية المدة (debit/credit) حسب طبيعة التصنيف
   const val = r => DEBIT_NATURE.has(r.category) ? r.debit - r.credit : r.credit - r.debit;
@@ -215,7 +279,7 @@ export function computeFigures(rows, openingInventory, forcedCogsMethod) {
 
   // المخزون: من حساب المخزون بالميزانية فقط — أول المدة = رصيد بداية، آخر المدة = رصيد نهاية
   // نستبعد حسابات المخزون تحت المتاجرة والتحويلات (قيود تسوية)
-  const invRows = rows.filter(r => arMatch(/مخزون|بضاعة|بضائع/, r.name) && !arMatch(/متاجرة|تحويل|أول المدة/, r.name) && (r.category === "asset_current" || r.category === "asset_noncurrent"));
+  const invRows = rows.filter(isInventoryRow);
   // نفس مبدأ إصلاح النقدية: حساب مخزون برصيد دائن (غير طبيعي) لازم يتخصم من الإجمالي، مش يتجمع عليه
   const closingInventory = invRows.reduce((s, r) => s + (r.debit - r.credit), 0);
   const openingInvFromAccounts = invRows.reduce((s, r) => s + (r.opening || 0), 0);
@@ -225,7 +289,7 @@ export function computeFigures(rows, openingInventory, forcedCogsMethod) {
   // وبعضها بتحسبها بالمعادلة (مخزون أول + مشتريات − مخزون آخر). ندعم الطريقتين:
   // لو فيه حسابات تكلفة بضاعة مباعة برصيد فعلي، نستخدمها كما هي؛ وإلا نستخدم المعادلة.
   const isCogsName = n => arMatch(/تكلفة\s*(ال)?بضاع|تكلفة\s*المبيعات/, n);
-  const directCogsRows = rows.filter(r => r.category === "cogs" || isCogsName(r.name) && r.category !== "revenue" && r.category !== "sales_returns" && r.category !== "sales_discounts");
+  const directCogsRows = rows.filter(r => r.category === "cogs" || isCogsName(r.name) && r.category !== "revenue" && r.category !== "sales_returns" && r.category !== "sales_discounts" && !/^(asset|liability|equity)/.test(r.category));
   const directCogs = directCogsRows.reduce((s, r) => {
     const nd = r.netDebit || 0,
       nc = r.netCredit || 0;
@@ -241,12 +305,12 @@ export function computeFigures(rows, openingInventory, forcedCogsMethod) {
   const grossMargin = netSales ? grossProfit / netSales : 0;
 
   // المصروفات: تُجمَّع حسابات الإهلاك كلها في سطر واحد بدل تفريطها
-  const opexRaw = byCat("opex").map(r => ({
+  const opexRaw = byCat("opex").filter(r => !(useDirectCogs && directCogsRows.includes(r))).map(r => ({
     code: r.code,
     name: r.name,
     amount: mov(r)
   })).filter(r => Math.abs(r.amount) > 0.004);
-  const isDep = n => arMatch(/إهلاك|استهلاك/, n);
+  const isDep = isDepreciationName;
   const depTotal = opexRaw.filter(r => isDep(r.name)).reduce((s, r) => s + r.amount, 0);
   const opexRows = opexRaw.filter(r => !isDep(r.name));
   if (Math.abs(depTotal) > 0.004) opexRows.push({
@@ -867,7 +931,6 @@ export function round2(n) {
  * مجمع الإهلاك بيتعرض موجب (رصيد دائن): «إهلاك الفترة» = حركة الدائن.
  * أي فرق بين (أول + حركة) والآخر بيتعرض في عمود «فروقات» بدل ما يتخفي. */
 const ACC_DEP_RE = /مجمع\s*(ال)?(إهلاك|اهلاك|استهلاك|إستهلاك)|(إهلاك|اهلاك|استهلاك)\s*مجمع/;
-const DEP_EXP_RE = /إهلاك|اهلاك|استهلاك|إستهلاك/;
 export function isAccDepName(name) {
   return arMatch(ACC_DEP_RE, name || "");
 }
@@ -881,7 +944,7 @@ export function fixedAssetsMovement(periods) {
     const hasOpening = rows.some(r => (r.opening || 0) !== 0);
     const hasMov = rows.some(r => (r.netDebit || 0) !== 0 || (r.netCredit || 0) !== 0);
     rows.forEach(r => {
-      if (r.category === "opex" && DEP_EXP_RE.test(r.name || "") && !isAccDepName(r.name)) {
+      if (r.category === "opex" && isDepreciationName(r.name) && !isAccDepName(r.name)) {
         const v = (r.netDebit || 0) - (r.netCredit || 0);
         depExpense += v;
         const ek = acctKey(r);
