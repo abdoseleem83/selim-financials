@@ -366,8 +366,8 @@ const BLUE_DEEP = "#173F86";
    بيسحب العين لعنوان القسم بدل الأرقام نفسها، وهي الأهم في شاشة مالية. */
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
-const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.33";
+const GREEN_INK = "#1F5FBF";
+const APP_VERSION = "9.0";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -1063,7 +1063,7 @@ function CompanyList({
         background: "none",
         border: "none",
         cursor: "pointer",
-        color: "#C95A52",
+        color: "#c95a52",
         padding: 2
       }
     }, /*#__PURE__*/React.createElement(Trash2, {
@@ -1083,7 +1083,7 @@ function CompanyList({
         borderRadius: 20,
         padding: "2px 9px",
         whiteSpace: "nowrap",
-        background: role === "owner" ? BLUE_SOFT : role === "editor" ? "#E8F5EE" : "#F0F3F7",
+        background: role === "owner" ? BLUE_SOFT : role === "editor" ? "#E4EDFB" : "#F0F3F7",
         color: role === "owner" ? BLUE : role === "editor" ? GREEN_INK : "#63758C"
       }
     }, role === "owner" ? "مالك" : role === "editor" ? "تعديل" : "مشاهدة"), /*#__PURE__*/React.createElement("span", {
@@ -1361,7 +1361,7 @@ function TreeConfirm({
     style: {
       padding: "8px 14px",
       borderRadius: 8,
-      background: Math.abs(diff) < 1 ? "#EAF3EC" : "#FAECEB",
+      background: Math.abs(diff) < 1 ? "#EAF1FB" : "#faeceb",
       color: Math.abs(diff) < 1 ? GREEN_INK : RED_INK,
       fontSize: 13,
       fontWeight: 600
@@ -1456,7 +1456,7 @@ function TreeColumnMap({
     style: {
       width: "100%",
       textAlign: "right",
-      background: hasMove ? CREAM : "#FAECEB",
+      background: hasMove ? CREAM : "#faeceb",
       border: "none",
       padding: "10px 14px",
       cursor: "pointer",
@@ -1499,7 +1499,7 @@ function TreeColumnMap({
     }
   }, fd.label, fd.opt && /*#__PURE__*/React.createElement("span", {
     style: {
-      color: "#94A3B8",
+      color: "#94a3b8",
       fontSize: 10.5
     }
   }, " (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)")), /*#__PURE__*/React.createElement(Select, {
@@ -1602,7 +1602,7 @@ function MappingConfirm({
     }
   }, f.label, f.opt && /*#__PURE__*/React.createElement("span", {
     style: {
-      color: "#A89F8A",
+      color: "#a89f8a",
       fontSize: 10.5
     }
   }, " (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)")), /*#__PURE__*/React.createElement(Select, {
@@ -1918,7 +1918,7 @@ function ClassifyTable({
       gap: 8,
       padding: "8px 14px",
       borderRadius: 8,
-      background: Math.abs(diff) < 0.5 ? "#EAF3EC" : "#FAECEB",
+      background: Math.abs(diff) < 0.5 ? "#EAF1FB" : "#faeceb",
       color: Math.abs(diff) < 0.5 ? GREEN_INK : RED_INK,
       fontSize: 13,
       fontWeight: 600
@@ -7315,7 +7315,7 @@ function DetailedIncomeStatement({
     style: {
       padding: 12,
       marginBottom: 10,
-      background: "#FAECEB",
+      background: "#faeceb",
       borderColor: RED_INK
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -7332,7 +7332,7 @@ function DetailedIncomeStatement({
     style: {
       padding: 12,
       marginBottom: 10,
-      background: "#FDF4E3",
+      background: "#fdf4e3",
       borderColor: GOLD
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -7340,7 +7340,7 @@ function DetailedIncomeStatement({
       display: "flex",
       gap: 8,
       fontSize: 12.5,
-      color: "#6B5A2E",
+      color: "#6b5a2e",
       lineHeight: 1.8
     }
   }, /*#__PURE__*/React.createElement(AlertTriangle, {
@@ -7623,7 +7623,7 @@ function BalanceSheet({
       gap: 7,
       background: "#fff",
       color: INK,
-      border: `1.5px solid ${GOLD}`,
+      border: `1.5px solid ${BLUE}`,
       borderRadius: 9,
       padding: "10px 14px",
       fontSize: 13.5,
@@ -7633,7 +7633,7 @@ function BalanceSheet({
     }
   }, /*#__PURE__*/React.createElement(Pencil, {
     size: 14,
-    color: GOLD
+    color: BLUE
   }), " \u062A\u0639\u062F\u064A\u0644 \u062A\u0635\u0646\u064A\u0641 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A")), browseOpen && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     onClick: () => setBrowseOpen(false),
     style: {
@@ -7909,24 +7909,24 @@ function BalanceSheet({
     // الأصول: أزرق | الخصوم وحقوق الملكية: أخضر — الخط أسود في كل مكان، واللون في الخلفيات والإطارات
     const THEME_A = {
       main: "#1B4A93",
-      head: "#C4C8CD",
-      sec: "#D4D6DA",
-      group: "#E7E9EB",
-      sub: "#F1F2F3",
-      total: "#D8DADE",
+      head: "#DCE7F8",
+      sec: "#E4EDFB",
+      group: "#EDF2FA",
+      sub: "#F4F7FD",
+      total: "#E4EDFB",
       zebra: "#F7F8F8"
     };
     const THEME_L = {
       main: "#B4472C",
-      head: "#DCCEB8",
-      sec: "#EEF3FC",
-      group: "#E9EFF9",
-      sub: "#EEF3FC",
-      total: "#E8DED0",
+      head: "#F5E5E0",
+      sec: "#F3E7E2",
+      group: "#FAF1EE",
+      sub: "#FCF6F4",
+      total: "#F3E7E2",
       zebra: "#FAF8F6"
     };
     const K = "#000";
-    const RD = "#8F2F18"; // العناوين والمجاميع: بني غامق بولد
+    const RD = "#0E2A52"; // العناوين والمجاميع: كحلي غامق بولد
     const base = {
       padding: "7px 8px",
       fontSize: 12.5,
@@ -8027,7 +8027,7 @@ function BalanceSheet({
           background: "none",
           border: "none",
           cursor: "pointer",
-          color: GOLD,
+          color: BLUE,
           padding: 0,
           marginRight: 4
         }
@@ -8269,7 +8269,7 @@ function BalanceSheet({
       marginTop: 12,
       padding: "12px 14px",
       borderRadius: 8,
-      background: "#FAECEB",
+      background: "#faeceb",
       color: RED_INK,
       fontSize: 12.5,
       fontWeight: 600,
@@ -8290,7 +8290,7 @@ function BalanceSheet({
           textAlign: "center",
           padding: "10px 0",
           borderRadius: 8,
-          background: "#EAF3EC",
+          background: "#EAF1FB",
           color: GREEN_INK,
           fontSize: 13,
           fontWeight: 700
@@ -8302,7 +8302,7 @@ function BalanceSheet({
         marginTop: 18,
         padding: "12px 14px",
         borderRadius: 8,
-        background: "#FAECEB",
+        background: "#faeceb",
         color: RED_INK,
         fontSize: 12.5,
         fontWeight: 600,
@@ -8997,7 +8997,7 @@ function FixedAssetsReport({
     style: {
       margin: "10px 14px 0",
       padding: "8px 12px",
-      background: "#FAECEB",
+      background: "#faeceb",
       color: RED_INK,
       borderRadius: 8,
       fontSize: 11.5,
@@ -9399,7 +9399,7 @@ function ProfitDistribution({
     style: {
       margin: "0 14px 12px",
       padding: "8px 12px",
-      background: "#FAECEB",
+      background: "#faeceb",
       color: RED_INK,
       borderRadius: 8,
       fontSize: 11.5,
@@ -9423,7 +9423,7 @@ function TopDebtorsReport({
     totalDebtAll,
     totals
   } = useMemo(() => topDebtorsReport(periods, year, topN), [periods, year, topN]);
-  const pctColor = p => p >= 0.2 ? RED_INK : p >= 0.1 ? "#B7791F" : "inherit";
+  const pctColor = p => p >= 0.2 ? RED_INK : p >= 0.1 ? "#b7791f" : "inherit";
   return /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 900
@@ -9629,7 +9629,7 @@ function TopDebtorsCompareReport({
     totalB,
     totals
   } = useMemo(() => topDebtorsCompareReport(periods, keyA, keyB, topN), [periods, keyA, keyB, topN]);
-  const diffColor = diff => diff < -0.004 ? "#1E7145" : diff > 0.004 ? RED_INK : "inherit";
+  const diffColor = diff => diff < -0.004 ? "#1F5FBF" : diff > 0.004 ? RED_INK : "inherit";
   return /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 900
@@ -10453,7 +10453,7 @@ function CustomersSuppliersReport({
   }, /*#__PURE__*/React.createElement("tbody", null, sec.data.rows.map((r, i) => /*#__PURE__*/React.createElement("tr", {
     key: i,
     style: {
-      borderBottom: "1px solid #FAFCFE",
+      borderBottom: "1px solid #eee7d8",
       background: i % 2 ? "#FAFCFE" : "#fff"
     }
   }, /*#__PURE__*/React.createElement("td", {
@@ -10764,7 +10764,7 @@ function ExpenseVsSalesReport({
       direction: "ltr",
       fontSize: 10.5,
       fontWeight: 700,
-      color: r.pctOfSales >= 0.08 ? RED_INK : r.pctOfSales >= 0.04 ? "#B7791F" : "inherit"
+      color: r.pctOfSales >= 0.08 ? RED_INK : r.pctOfSales >= 0.04 ? "#b7791f" : "inherit"
     }
   }, (r.pctOfSales * 100).toFixed(1), "%"), /*#__PURE__*/React.createElement("td", {
     style: {
@@ -10786,7 +10786,7 @@ function ExpenseVsSalesReport({
     style: {
       padding: "6px 5px",
       fontSize: 9,
-      color: r.flagged ? "#8A2E24" : "#2F3E4F",
+      color: r.flagged ? "#8a2e24" : "#2F3E4F",
       lineHeight: 1.45,
       wordBreak: "break-word"
     }
@@ -11309,15 +11309,15 @@ function ZakatStatement({
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      color: "#A09884",
+      color: "#a09884",
       fontSize: 11,
       marginInlineEnd: 6
     }
   }, idx), label, note && /*#__PURE__*/React.createElement("span", {
     style: {
       display: "inline-block",
-      background: "#EEF1F5",
-      color: "#5C6675",
+      background: "#eef1f5",
+      color: "#5c6675",
       borderRadius: 5,
       padding: "1px 7px",
       fontSize: 9.5,
@@ -11345,14 +11345,14 @@ function ZakatStatement({
     amount
   }) => /*#__PURE__*/React.createElement("tr", {
     style: {
-      borderBottom: "1px solid #FAFCFE",
+      borderBottom: "1px solid #f0eee7",
       background: "#FAFCFE"
     }
   }, /*#__PURE__*/React.createElement("td", {
     style: {
       padding: "6px 10px 6px 26px",
       fontSize: 12.5,
-      color: "#5F6B7A"
+      color: "#5f6b7a"
     }
   }, "\u2014 ", label), /*#__PURE__*/React.createElement("td", {
     style: {
@@ -11360,7 +11360,7 @@ function ZakatStatement({
       textAlign: "left",
       direction: "ltr",
       fontSize: 12.5,
-      color: "#5F6B7A",
+      color: "#5f6b7a",
       whiteSpace: "nowrap",
       fontWeight: 600
     }
@@ -11372,7 +11372,7 @@ function ZakatStatement({
     red
   }) => /*#__PURE__*/React.createElement("tr", {
     style: {
-      background: dark ? INK : "#EEF1F5",
+      background: dark ? INK : "#eef1f5",
       borderTop: `2px solid ${INK}`,
       borderBottom: `1px solid ${INK}`
     }
@@ -11467,14 +11467,14 @@ function ZakatStatement({
   }, [["بداية الحول", data.hawlStart || "—"], ["نهاية الحول", data.hawlEnd || "—"], ["مدة الحول", `${days} يوم`], ["نسبة الزكاة", `${rate}%`]].map((x, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
     style: {
-      background: "#F7F5EF",
+      background: "#f7f5ef",
       padding: "9px 8px",
       textAlign: "center"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 10,
-      color: "#7B7364",
+      color: "#7b7364",
       marginBottom: 3
     }
   }, x[0]), /*#__PURE__*/React.createElement("div", {
@@ -11489,7 +11489,7 @@ function ZakatStatement({
       margin: "14px 14px 0",
       border: `1.5px solid ${GOLD}`,
       borderRadius: 10,
-      background: "#FDF8EE",
+      background: "#fdf8ee",
       padding: "11px 14px",
       display: "flex",
       justifyContent: "space-between",
@@ -11532,14 +11532,14 @@ function ZakatStatement({
     }
   }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
     style: {
-      background: "#F2F4F7"
+      background: "#f2f4f7"
     }
   }, /*#__PURE__*/React.createElement("th", {
     style: {
       padding: "8px 10px",
       textAlign: "right",
       fontSize: 11.5,
-      color: "#5C6675",
+      color: "#5c6675",
       borderBottom: `1.5px solid ${RULE}`
     }
   }, "\u0627\u0644\u0628\u064A\u0627\u0646"), /*#__PURE__*/React.createElement("th", {
@@ -11547,7 +11547,7 @@ function ZakatStatement({
       padding: "8px 10px",
       textAlign: "left",
       fontSize: 11.5,
-      color: "#5C6675",
+      color: "#5c6675",
       borderBottom: `1.5px solid ${RULE}`,
       width: 130
     }
@@ -11556,7 +11556,7 @@ function ZakatStatement({
       padding: "8px 10px",
       textAlign: "left",
       fontSize: 11.5,
-      color: "#5C6675",
+      color: "#5c6675",
       borderBottom: `1.5px solid ${RULE}`,
       width: 140
     }
@@ -11651,7 +11651,7 @@ function ZakatStatement({
       padding: "3px 11px",
       fontSize: 11.5,
       fontWeight: 700,
-      background: baseMeetsNisab ? "#E6F0E9" : "#F9E9E8",
+      background: baseMeetsNisab ? "#E6EEFB" : "#f9e9e8",
       color: baseMeetsNisab ? GREEN_INK : RED_INK
     }
   }, nisab <= 0 ? "بانتظار سعر الذهب" : baseMeetsNisab ? "✔ نعم" : "✕ لا"))), /*#__PURE__*/React.createElement(Head, {
@@ -11660,28 +11660,28 @@ function ZakatStatement({
     note: data.nisabMode === "total" ? "النصاب يُقاس على وعاء الشركة كله (باتفاق الشركاء)" : "النصاب يُقاس على صافي نصيب كل شريك (دار الإفتاء)"
   }), /*#__PURE__*/React.createElement("tr", {
     style: {
-      background: "#F7F5EF"
+      background: "#f7f5ef"
     }
   }, /*#__PURE__*/React.createElement("th", {
     style: {
       padding: "7px 10px",
       textAlign: "right",
       fontSize: 11,
-      color: "#5C6675"
+      color: "#5c6675"
     }
   }, "\u0627\u0644\u0634\u0631\u064A\u0643"), /*#__PURE__*/React.createElement("th", {
     style: {
       padding: "7px 10px",
       textAlign: "left",
       fontSize: 11,
-      color: "#5C6675"
+      color: "#5c6675"
     }
   }, "\u062D\u0635\u062A\u0647 \u0645\u0646 \u0627\u0644\u0648\u0639\u0627\u0621"), /*#__PURE__*/React.createElement("th", {
     style: {
       padding: "7px 10px",
       textAlign: "left",
       fontSize: 11,
-      color: "#5C6675"
+      color: "#5c6675"
     }
   }, "\u0627\u0644\u0632\u0643\u0627\u0629 \u0627\u0644\u0645\u0633\u062A\u062D\u0642\u0629")), partners.map((p, i) => /*#__PURE__*/React.createElement("tr", {
     key: i,
@@ -11759,7 +11759,7 @@ function ZakatStatement({
       display: "flex",
       justifyContent: "space-between",
       fontSize: 9.5,
-      color: "#9A927F",
+      color: "#9a927f",
       flexWrap: "wrap",
       gap: 6
     }
@@ -12119,7 +12119,7 @@ function ZakatModule({
     },
     title: "\u0627\u062E\u062A\u0631 \u0627\u0644\u062D\u0633\u0627\u0628 \u0645\u0646 \u0627\u0644\u0645\u064A\u0632\u0627\u0646",
     style: {
-      background: "#FDF6E9",
+      background: "#fdf6e9",
       border: `1px solid ${GOLD}`,
       borderRadius: 7,
       cursor: "pointer",
@@ -12169,8 +12169,8 @@ function ZakatModule({
     style: {
       marginTop: 5,
       fontSize: 11.5,
-      color: "#5C6675",
-      background: "#FDF6E9",
+      color: "#7a5a12",
+      background: "#fdf6e9",
       borderRadius: 7,
       padding: "6px 9px",
       lineHeight: 1.8
@@ -12370,7 +12370,7 @@ function ZakatModule({
         maxHeight: 150,
         minHeight: srcs.length ? 60 : undefined,
         overflowY: "auto",
-        background: "#F7FAF6",
+        background: "#f7faf6",
         flexShrink: 0
       }
     }, srcs.length === 0 && /*#__PURE__*/React.createElement("div", {
@@ -12427,7 +12427,7 @@ function ZakatModule({
         fontWeight: 700,
         fontSize: 12.5,
         color: INK,
-        background: "#EEF2E9"
+        background: "#EEF3FC"
       }
     }, /*#__PURE__*/React.createElement("span", null, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A"), /*#__PURE__*/React.createElement("span", {
       style: {
@@ -12452,7 +12452,7 @@ function ZakatModule({
       style: {
         display: "flex",
         gap: 4,
-        background: "#F2F4F7",
+        background: "#f2f4f7",
         borderRadius: 7,
         padding: 2
       }
@@ -12498,7 +12498,7 @@ function ZakatModule({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 8,
-        background: "#EEF1F5",
+        background: "#eef1f5",
         padding: "8px 10px"
       }
     }, /*#__PURE__*/React.createElement("div", {
@@ -12551,7 +12551,7 @@ function ZakatModule({
     }, /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 11.5,
-        color: "#5F6B7A",
+        color: "#5f6b7a",
         flex: 1,
         minWidth: 0
       }
@@ -12582,7 +12582,7 @@ function ZakatModule({
         border: `1px solid ${GOLD}`,
         borderRadius: 8,
         marginBottom: 10,
-        background: "#FDF6E9",
+        background: "#fdf6e9",
         flexShrink: 0
       }
     }, /*#__PURE__*/React.createElement("div", {
@@ -12629,7 +12629,7 @@ function ZakatModule({
         width: "100%",
         background: "transparent",
         border: "none",
-        borderBottom: i < suggestedAccounts.length - 1 ? `1px solid #EFE4C8` : "none",
+        borderBottom: i < suggestedAccounts.length - 1 ? `1px solid #efe4c8` : "none",
         padding: "8px 10px",
         cursor: "pointer",
         fontFamily: "inherit",
@@ -12878,7 +12878,7 @@ function ZakatModule({
     style: {
       padding: 12,
       marginBottom: 10,
-      background: "#FDF4E3",
+      background: "#fdf4e3",
       borderColor: GOLD
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -12886,7 +12886,7 @@ function ZakatModule({
       display: "flex",
       gap: 8,
       fontSize: 12.5,
-      color: "#6B5A2E",
+      color: "#6b5a2e",
       lineHeight: 1.8
     }
   }, /*#__PURE__*/React.createElement(AlertTriangle, {
@@ -13207,7 +13207,7 @@ function ZakatModule({
     },
     style: {
       marginTop: 6,
-      background: "#FDF6E9",
+      background: "#fdf6e9",
       border: `1px solid ${GOLD}`,
       borderRadius: 7,
       color: GOLD,
@@ -13302,8 +13302,8 @@ function ZakatModule({
     minute: "2-digit"
   }) : "", "): \u0627\u0644\u0623\u0648\u0646\u0635\u0629 ", fmt(data.goldPriceInfo.usdOz), "$ \xF7 31.1035 \xD7 ", data.goldPriceInfo.karat, "/24 \xD7 \u0627\u0644\u062F\u0648\u0644\u0627\u0631 ", fmt(data.goldPriceInfo.egp), " \u062C. \u0627\u0644\u0645\u0635\u062F\u0631: gold-api.com \u0648 open.er-api.com (\u0633\u0639\u0631 \u0627\u0644\u0633\u0648\u0642 \u0627\u0644\u0639\u0627\u0644\u0645\u064A\u060C \u0628\u062F\u0648\u0646 \u0645\u0635\u0646\u0639\u064A\u0629). \u062A\u0642\u062F\u0631 \u062A\u0639\u062F\u0651\u0644 \u0627\u0644\u0631\u0642\u0645 \u0628\u0625\u064A\u062F\u0643.", data.hawlEnd && data.goldPriceDate && data.goldPriceDate !== data.hawlEnd && /*#__PURE__*/React.createElement("div", {
     style: {
-      color: "#5C6675",
-      background: "#FDF6E9",
+      color: "#7a5a12",
+      background: "#fdf6e9",
       borderRadius: 7,
       padding: "6px 9px",
       marginTop: 6
@@ -13313,7 +13313,7 @@ function ZakatModule({
       marginTop: 12,
       padding: 12,
       borderRadius: 8,
-      background: goldPrice > 0 ? "#EEF2E9" : "#FDF6E9",
+      background: goldPrice > 0 ? "#EEF3FC" : "#fdf6e9",
       border: `1px solid ${goldPrice > 0 ? GREEN_INK : GOLD}`
     }
   }, goldPrice > 0 ? /*#__PURE__*/React.createElement("div", {
@@ -13509,7 +13509,7 @@ function ZakatModule({
 
 const STEPS = [{
   key: "home",
-  label: "الشهور",
+  label: "الشهر",
   icon: PieChart
 }, {
   key: "library",
@@ -13808,12 +13808,12 @@ function CompareStatements({
   const numS = { ...base, textAlign: "left", direction: "ltr", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" };
   const thS = { ...base, background: "#1B4A93", color: "#fff", fontWeight: 700, textAlign: "center" };
   const row = (l, i) => {
-    if (l.t === "sec") return h("tr", { key: i }, h("td", { colSpan: 4, style: { ...base, background: "#D4D6DA", fontWeight: 800, color: "#8F2F18", borderBottom: "1.5px solid #1B4A93" } }, l.label));
+    if (l.t === "sec") return h("tr", { key: i }, h("td", { colSpan: 4, style: { ...base, background: "#E4EDFB", fontWeight: 800, color: "#0E2A52", borderBottom: "1.5px solid #1F5FBF" } }, l.label));
     const d = cmpDelta(l.a, l.b);
     const isT = l.t === "total";
-    const bg = isT ? "#D8DADE" : l.groupTotal ? "#F1F2F3" : i % 2 ? "#F7F8F8" : "#fff";
+    const bg = isT ? "#E4EDFB" : l.groupTotal ? "#F1F4F9" : i % 2 ? "#F8FAFD" : "#fff";
     const wt = isT || l.groupTotal ? 800 : 400;
-    const col = isT ? "#8F2F18" : "#000";
+    const col = isT ? "#0E2A52" : "#000";
     const fs = l.small ? 11.5 : 12.5;
     return h("tr", { key: i, style: { background: bg, borderBottom: "1px solid #E3E9EF" } },
       h("td", { style: { ...base, fontWeight: wt, color: col, fontSize: fs, paddingRight: l.indent ? 22 : 8 } }, l.label),
@@ -13824,13 +13824,13 @@ function CompareStatements({
         h("div", { style: { fontSize: 10.5, fontWeight: 600 } }, cmpNoteText(d))));
   };
   const listBox = (title, arr) => arr.length ? h("div", { style: { marginTop: 8 } },
-    h("div", { style: { fontWeight: 800, color: "#8F2F18", fontSize: 13 } }, title),
+    h("div", { style: { fontWeight: 800, color: "#0E2A52", fontSize: 13 } }, title),
     arr.map((s, i) => h("div", { key: i, style: { fontSize: 12.5, padding: "2px 0" } }, "• " + s))) : null;
   const title = kind === "income" ? "مقارنة قائمة الدخل" : "مقارنة المركز المالي";
   return h("div", null, controls,
     h(StatementCard, { title, subtitle: `${colA}  ◄►  ${colB}`, companyName, wide: true, printId: "print-compare" },
-      h("div", { style: { background: "#EEF3FC", border: "1px solid #EEF3FC", borderRadius: 10, padding: "10px 12px", marginBottom: 12 } },
-        h("div", { style: { fontWeight: 800, color: "#8F2F18", fontSize: 13.5 } }, "الخلاصة"),
+      h("div", { style: { background: "#EEF3FC", border: "1px solid #D3DFF2", borderRadius: 10, padding: "10px 12px", marginBottom: 12 } },
+        h("div", { style: { fontWeight: 800, color: "#0E2A52", fontSize: 13.5 } }, "الخلاصة"),
         sum.heads.map((s, i) => h("div", { key: i, style: { fontSize: 13, padding: "2px 0" } }, "• " + s)),
         listBox("أكبر الزيادات", sum.ups),
         listBox("أكبر النقص", sum.downs)),
@@ -13904,6 +13904,12 @@ const STMT_TABS = [{
   icon: Users
 }];
 /* شريط القوائم المضغوط (v7.96): صف واحد من القوائم المنسدلة + زرار تصدير ثابت */
+const STMT_FAMILIES = [
+  { title: "النتيجة", keys: ["home", "income_monthly", "income_annual", "balance", "equity", "branch_income"] },
+  { title: "المقارنات", keys: ["compare", "expense_review", "debtors_compare"] },
+  { title: "العملاء والأصول", keys: ["debtors_top", "customers_suppliers", "fixed_assets"] },
+  { title: "الشركاء", keys: ["partners", "profit_dist"] }
+];
 const STMT_SECTIONS = [
   { title: "القوائم الأساسية", keys: ["home", "income_monthly", "income_annual", "balance", "equity"] },
   { title: "المقارنات", keys: ["compare", "debtors_compare", "expense_review"] },
@@ -14049,7 +14055,7 @@ function AccountLeafRow({
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      color: "#C2B8A0",
+      color: "#c2b8a0",
       marginLeft: 6
     }
   }, /*#__PURE__*/React.createElement(LeafDotIcon, {
@@ -14117,7 +14123,7 @@ function AccountTreeNode({
   catLabel
 }) {
   const isOpen = !collapsed.has(node.code);
-  const bg = ["#EEF1F6", "#F3EFE4", "#F8F5EC"][Math.min(depth - 1, 2)] || "#F8F5EC";
+  const bg = ["#eef1f6", "#f3efe4", "#f8f5ec"][Math.min(depth - 1, 2)] || "#f8f5ec";
   const handleBulkChange = e => {
     const val = e.target.value;
     const names = collectLeafNames(node);
@@ -14567,7 +14573,7 @@ function TrialBalanceView({
     style: {
       padding: "10px 12px",
       textAlign: "center",
-      background: Math.abs(diff) < 1 ? "#EAF3EC" : "#FAECEB",
+      background: Math.abs(diff) < 1 ? "#EAF1FB" : "#faeceb",
       color: Math.abs(diff) < 1 ? GREEN_INK : RED_INK,
       fontSize: 12.5,
       fontWeight: 700
@@ -14953,7 +14959,7 @@ function SaveStatusBanner({
     "data-save-state": status.kind,
     style: {
       padding: '7px 14px',
-      background: status.kind === 'error' ? '#FAECEB' : CREAM,
+      background: status.kind === 'error' ? '#faeceb' : CREAM,
       color: status.kind === 'error' ? RED_INK : '#45566B',
       borderBottom: `1px solid ${RULE}`,
       fontSize: 12,
@@ -14986,7 +14992,7 @@ function SaveErrorBanner() {
   return /*#__PURE__*/React.createElement("div", {
     className: "no-print",
     style: {
-      background: "#FAECEB",
+      background: "#faeceb",
       borderBottom: `1px solid ${RULE}`,
       padding: "9px 14px"
     }
@@ -15119,7 +15125,7 @@ function VerifyEmailGate({
       padding: 26,
       maxWidth: 460,
       width: "100%",
-      boxShadow: "0 8px 24px rgba(14,42,82,0.10)"
+      boxShadow: "0 8px 24px rgba(12,60,107,0.10)"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -15181,7 +15187,7 @@ function VerifyEmailGate({
     disabled: busy
   }, busy ? "جارِ الإرسال…" : "ابعت الرسالة تاني")), err && /*#__PURE__*/React.createElement("div", {
     style: {
-      background: "#FAECEB",
+      background: "#faeceb",
       color: RED_INK,
       borderRadius: 8,
       padding: "9px 11px",
@@ -16756,7 +16762,10 @@ function MainApp({
     onZakat: () => setStep("zakat"),
     onNavHome: () => {},
     onCompanies: () => setScreen("companies"),
-    onUpload: () => setStep("upload")
+    onUpload: () => setStep("upload"),
+    activeId: activePeriodId,
+    onReport: k => { setStmtTab(k); setStep("statements"); },
+    onClassify: id => { if (id) { setActivePeriodId(id); const pp2 = sortedPeriods.find(x => x.id === id); if (pp2) setSelectedYear(pp2.year); } setMonthTab("cls"); setStep("month"); }
   }), step === "month" && active && /*#__PURE__*/React.createElement(window.V12Month, {
     company: active,
     period: activePeriod,
@@ -16949,7 +16958,7 @@ function MainApp({
     }, MONTH_NAMES[p.month - 1], " ", p.year), p.cumulative !== false && /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 8.5,
-        background: "#EEF2E9",
+        background: "#EEF3FC",
         color: GREEN_INK,
         borderRadius: 10,
         padding: "1px 6px"
@@ -17590,7 +17599,18 @@ function MainApp({
       textAlign: "center",
       color: "#5A6A80"
     }
-  }, "\u0627\u062E\u062A\u0631 \u0641\u062A\u0631\u0629 \u0623\u0648\u0644\u0627\u064B \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0641\u0648\u0642."))), step === "zakat" && active && /*#__PURE__*/React.createElement(ZakatModule, {
+  }, "\u0627\u062E\u062A\u0631 \u0641\u062A\u0631\u0629 \u0623\u0648\u0644\u0627\u064B \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0641\u0648\u0642."))), step === "zakat" && active && /*#__PURE__*/React.createElement(ZakatScreen, {
+    company: active,
+    period: activePeriod,
+    onCompanies: function(){ setScreen("companies"); },
+    onPrev: (function(){
+      const i = sortedPeriods.findIndex(x => x.id === activePeriodId);
+      return i > 0 ? function(){ setActivePeriodId(sortedPeriods[i - 1].id); setSelectedYear(sortedPeriods[i - 1].year); } : null;
+    })(),
+    onNext: (function(){
+      const i = sortedPeriods.findIndex(x => x.id === activePeriodId);
+      return i >= 0 && i < sortedPeriods.length - 1 ? function(){ setActivePeriodId(sortedPeriods[i + 1].id); setSelectedYear(sortedPeriods[i + 1].year); } : null;
+    })(),
     data: {
       ...active.zakat,
       profitSplit: profitSplits
@@ -17831,8 +17851,8 @@ function AuthScreen() {
     }
   }, "\u0646\u0633\u064A\u062A \u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631\u061F")), resetMsg && /*#__PURE__*/React.createElement("div", {
     style: {
-      background: "#EAF6EF",
-      color: "#1E7A55",
+      background: "#EAF1FB",
+      color: "#1F5FBF",
       borderRadius: 10,
       padding: "10px 12px",
       fontSize: 12.5,
@@ -17944,7 +17964,7 @@ function AppLock({
       }
     }, "\u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0645\u0642\u0641\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629"), err && /*#__PURE__*/React.createElement("div", {
       style: {
-        background: "#FAECEB",
+        background: "#faeceb",
         color: RED_INK,
         borderRadius: 7,
         padding: "8px 10px",
@@ -18071,7 +18091,7 @@ class ErrorBoundary extends React.Component {
         }
       }, "\u0628\u064A\u0627\u0646\u0627\u062A\u0643 \u0645\u062D\u0641\u0648\u0638\u0629 \u0648\u0645\u0627 \u0636\u0627\u0639\u0634 \u0645\u0646\u0647\u0627 \u062D\u0627\u062C\u0629. \u062C\u0631\u0651\u0628 \u062A\u062D\u062F\u064A\u062B \u0627\u0644\u062A\u0637\u0628\u064A\u0642\u060C \u0648\u0644\u0648 \u0627\u0644\u062E\u0637\u0623 \u0627\u0633\u062A\u0645\u0631 \u0627\u0628\u0639\u062A \u0627\u0644\u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u0644\u064A \u062A\u062D\u062A."), /*#__PURE__*/React.createElement("div", {
         style: {
-          background: "#FAECEB",
+          background: "#faeceb",
           color: RED_INK,
           borderRadius: 8,
           padding: 10,
@@ -18159,8 +18179,8 @@ body.v12on .v12sticky{top:0 !important;background:transparent !important;padding
 
 body.v12on .v12sticky ~ .no-print{display:none !important}
 body.v12on #root > div > div.no-print > div:last-child{display:none !important}
-.v12nav{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:520px;z-index:60;background:rgba(255,255,255,.98);border:1px solid #E8EBF0;border-radius:24px;box-shadow:0 14px 32px rgba(10,27,51,.14);display:flex;gap:2px;padding:6px;font-family:${FONT}}
-.v12nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:7px 2px 6px;border-radius:18px;color:#5B6B84;font:600 10.5px ${FONT};cursor:pointer}
+.v12nav{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:520px;z-index:60;background:#fff;border:1px solid #E8EBF0;border-radius:24px;box-shadow:0 14px 32px rgba(10,27,51,.14);display:flex;align-items:stretch;gap:4px;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));font-family:${FONT}}
+.v12nav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;padding:8px 3px;border-radius:18px;color:#5B6B84;font:600 10.5px/1.25 ${FONT};cursor:pointer;white-space:nowrap;overflow:hidden}
 .v12nav button.on{background:#EAF1FB;color:#1F5FBF;font-weight:800}
 .v12nav button:disabled{color:#B8C3D3;cursor:not-allowed}
 .v12json{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:12px 14px;border-radius:16px;border:1.5px dashed #C7D8F2;background:#fff;color:#0E2A52;font:700 12.5px ${FONT};cursor:pointer}
@@ -18187,7 +18207,7 @@ body.v12on #root > div > div.no-print > div:last-child{display:none !important}
 .v12tile .d i{width:6px;height:6px;border-radius:50%;background:#D7E2F2;display:block}
 .v12tile .d i.ok{background:${V.blue}}
 .v12tile .d i.warn{background:${V.brick}}
-.v12tile.empty{background:transparent;box-shadow:none;border:1.4px dashed #C3D0E2;color:#93A6C0}
+.v12tile.empty{background:transparent;box-shadow:none;border:1.4px dashed #D8DFE9;color:#93A6C0}
 .v12tile.empty .m{color:#93A6C0;font-size:11px;font-weight:600}
 .v12act{display:flex;align-items:center;gap:11px;background:#fff;border-radius:20px;padding:12px 13px;margin-top:9px;box-shadow:0 2px 12px rgba(10,27,51,.06);cursor:pointer;border:0;width:100%;font-family:${FONT};text-align:right}
 .v12act .ib{width:38px;height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:0 0 38px}
@@ -18211,6 +18231,41 @@ body.v12on #root > div > div.no-print > div:last-child{display:none !important}
 .v12row .sub{font-size:10px;color:${V.muted};font-weight:500;margin-top:1px}
 .v12row .vl{font-size:11.8px;font-weight:700;color:${V.deep};font-variant-numeric:tabular-nums;direction:ltr}
 .v12grp{font-size:11px;font-weight:700;color:${V.brick};margin:14px 4px 7px}
+.v12mini{display:flex;gap:8px;background:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 4px 14px rgba(10,27,51,.06);margin:0 0 10px}.v12mini>div{flex:1;min-width:0;text-align:center}.v12mini span{display:block;font-size:10.4px;color:#68788C;font-weight:600;margin-bottom:2px}.v12mini b{display:block;font-size:13px;font-weight:800;color:#0E2A52;font-variant-numeric:tabular-nums}.v12ctx{display:flex;align-items:center;gap:8px;background:#fff;border-radius:18px;padding:8px 10px;box-shadow:0 4px 14px rgba(10,27,51,.06);margin:0 0 10px;position:sticky;top:6px;z-index:20}
+.v12ctx .co{display:flex;align-items:center;gap:6px;border:0;background:none;font-family:${FONT};font-weight:700;font-size:13px;color:${V.ink};padding:4px 6px;border-radius:10px;max-width:52%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.v12ctx .mon{margin-right:auto;display:flex;align-items:center;gap:4px;background:${V.soft};border-radius:12px;padding:3px 4px}
+.v12ctx .mon b{font-size:12px;font-weight:700;color:${V.deep};padding:0 4px;white-space:nowrap}
+.v12ctxb{border:0;background:#fff;color:${V.deep};width:26px;height:26px;border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.v12ctxb:disabled{opacity:.3}
+.v12pipe{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
+.v12st{border:1.5px solid ${V.line};background:#fff;border-radius:16px;padding:9px 6px;text-align:center;font-family:${FONT};cursor:pointer}
+.v12st .i{display:flex;justify-content:center;color:${V.muted}}
+.v12st .t{font-size:11.5px;font-weight:700;color:${V.ink};margin-top:3px}
+.v12st .d{font-size:10px;color:${V.muted};margin-top:1px}
+.v12st.ok{border-color:#CFE0F7;background:#F3F8FE}.v12st.ok .i{color:#1B4A93}
+.v12st.warn{border-color:#F3D3C8;background:${V.brickSoft}}.v12st.warn .i{color:${V.brick}}
+.v12st.idle{opacity:.75}
+.v12strip{display:flex;align-items:flex-end;gap:4px;height:64px;padding:0 2px;margin:2px 0 0}
+.v12strip .sb{flex:1;border:0;background:none;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%;cursor:pointer}
+.v12strip .sb i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#3E7AD1,#1F5FBF)}
+.v12strip .sb.on i{background:linear-gradient(180deg,#C9563A,#B4472C)}
+.v12strip .sb.empty i{background:#F4F7FB;border:1px dashed #D6DFEB}
+.v12strip .sb span{font-size:8.5px;color:#9AA8BA}
+.v12strip .sb.on span{color:${V.brick};font-weight:700}
+.v12fam{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 0}
+.v12tile2{border:1px solid ${V.line};background:#fff;border-radius:16px;padding:10px 6px;text-align:center;font-family:${FONT};cursor:pointer}
+.v12tile2 .ti{width:34px;height:34px;border-radius:12px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center}
+.v12tile2 .tt{font-size:10.5px;font-weight:700;color:${V.ink};line-height:1.3}
+.v12search{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid ${V.line};border-radius:14px;padding:9px 12px;margin:10px 0 0}
+.v12exrow{display:flex;gap:12px;padding:2px 14px 12px;align-items:center}
+.v12a4{width:74px;height:104px;background:#fff;border:1px solid ${V.line};border-radius:6px;box-shadow:0 6px 16px rgba(10,27,51,.10);padding:8px 7px;display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
+.v12a4 i{display:block;height:4px;border-radius:2px;background:#E7EDF6}
+.v12a4 i.h{height:7px;background:#C9D8EC;width:62%}
+.v12a4 span{margin-top:auto;font-size:7.5px;color:#9AA8BA;text-align:center}
+.v12exinfo .k{font-size:12px;font-weight:700;color:${V.ink}}
+.v12exinfo .s{font-size:10.5px;color:${V.muted};margin-top:2px}
+.v12search input{border:0;outline:0;font-family:${FONT};font-size:12.5px;flex:1;background:none;color:${V.ink}}
+.v12empty2{padding:18px 6px;text-align:center;font-size:12px;color:${V.muted}}
 .v12mbar{background:#fff;border-radius:0 0 26px 26px;box-shadow:0 6px 22px rgba(10,27,51,.06);padding:10px 14px}
 .v12stepper{display:flex;align-items:center;gap:8px;background:${V.soft};border-radius:14px;padding:5px 6px}
 .v12stepper button{width:24px;height:24px;border:0;background:transparent;color:${V.deep};cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -18253,7 +18308,7 @@ body.v12on .v12sticky ~ div .tbl-scroll:before{content:"";position:absolute;top:
 .v12cc .chip{background:#EAF1FB;color:#1F5FBF;font-weight:700;border-radius:999px;padding:2px 9px;font-size:10.6px}
 .v12cc .acts{display:flex;gap:7px;margin-top:13px;flex-wrap:wrap}
 .v12cc .acts button{border:0;border-radius:13px;padding:9px 15px;font:700 12.3px ${FONT};cursor:pointer}
-.v12cc .acts .p{background:linear-gradient(135deg,#1F5FBF,#0E2A52);color:#fff;box-shadow:0 6px 14px rgba(31,95,191,.26)}
+.v12cc .acts .p{background:linear-gradient(135deg,#1F5FBF,#154B9B);color:#fff;box-shadow:0 6px 14px rgba(31,95,191,.26)}
 .v12cc .acts .s{background:#F1F4F9;color:#0E2A52}
 .v12cc .acts .d{background:#FBEDE8;color:#B4472C;margin-inline-start:auto}
 .v12add{width:100%;margin-top:14px;border:1.5px dashed #C3D0E2;background:#fff;border-radius:18px;padding:15px;font:700 13px ${FONT};color:#1F5FBF;cursor:pointer}
@@ -18264,24 +18319,25 @@ body.v12on .v12sticky ~ div .tbl-scroll:before{content:"";position:absolute;top:
 }
 
 /* 8.32: أيقونات بلونين وكروت أوضح */
-.ib{display:flex;align-items:center;justify-content:center;width:50px !important;height:50px !important;flex:0 0 50px !important;border-radius:17px !important;background:linear-gradient(145deg,#1F5FBF,#173F86) !important;color:#fff !important;box-shadow:0 6px 14px rgba(12,60,107,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.ib{display:flex;align-items:center;justify-content:center;width:50px !important;height:50px !important;flex:0 0 50px !important;border-radius:17px !important;background:linear-gradient(145deg,#1F5FBF,#123E7F) !important;color:#fff !important;box-shadow:0 6px 14px rgba(15,107,85,.28),inset 0 1px 0 rgba(255,255,255,.25)}
 .ib svg{width:25px;height:25px;stroke-width:1.9}
 .ib svg path{fill:currentColor;fill-opacity:.22}
 .ib.gold{background:linear-gradient(145deg,#C05536,#A03D25) !important;color:#FFFFFF !important;box-shadow:0 6px 14px rgba(180,71,44,.3)}
-.v12row .ib{width:40px !important;height:40px !important;flex:0 0 40px !important;border-radius:13px !important;background:#EAF1FB !important;color:#1F5FBF !important;box-shadow:none}
+.v12row .ib{width:40px !important;height:40px !important;flex:0 0 40px !important;border-radius:13px !important;background:#E4EDFB !important;color:#1F5FBF !important;box-shadow:none}
 .v12row .ib svg{width:21px;height:21px}
-.v12act{border:1px solid #DCE5F3 !important;border-radius:22px !important;box-shadow:0 8px 22px rgba(10,27,51,.08) !important;transition:transform .12s}
+.v12act{border:1px solid #DCE4EC !important;border-radius:22px !important;box-shadow:0 8px 22px rgba(10,27,51,.08) !important;transition:transform .12s}
 .v12act:active,.v12tile:active{transform:scale(.97)}
 .v12hero{position:relative;overflow:hidden;border-radius:28px;padding:20px 18px}
 .v12hero::after{content:"";position:absolute;left:-55px;top:-65px;width:170px;height:170px;border-radius:50%;border:26px solid rgba(255,255,255,.07);pointer-events:none}
 .v12hero .big{font-size:34px}
-.v12list{border:1px solid #DCE5F3;border-radius:22px}
+.v12list{border:1px solid #DCE4EC;border-radius:22px}
 .v12row{padding:13px 14px}
-.v12tile{border:1px solid #DCE5F3;border-top:4px solid #1F5FBF;border-radius:16px;padding:10px 9px}
-.v12tile.empty{border:1.5px dashed #C3D0E2}
+.v12tile{border:1px solid #DCE4EC;border-top:4px solid #1F5FBF;border-radius:16px;padding:10px 9px}
+.v12tile.empty{border:1.5px dashed #C6D4E6}
+.v12fab{background:#E8A93A !important;color:#2B1D00 !important;border-radius:20px !important}
 .v12icb{border-radius:14px}
 .v12nav button.on{background:#1F5FBF;color:#fff;border-radius:16px}
-.v12nav button svg{width:23px;height:23px}
+.v12nav button svg{width:20px;height:20px;flex:0 0 20px}
 `;
 
 /* ---- icons ---- */
@@ -18316,7 +18372,7 @@ function useV12(){
 function V12Nav(p){
   const a = p.active;
   const items = [
-    ["home", "الشهور", P.grid, p.onHome],
+    ["home", "الشهر", P.grid, p.onHome],
     ["library", "التقارير", P.file, p.onLibrary],
     ["zakat", "الزكاة", P.bank, p.onZakat],
     ["companies", "الشركات", P.layers, p.onCompanies]
@@ -18387,6 +18443,91 @@ function V12Companies(p){
       } }, "\u2B07 \u0646\u0632\u0651\u0644 \u0646\u0633\u062e\u0629 JSON \u0645\u0646 \u0628\u064a\u0627\u0646\u0627\u062a\u0643")));
 }
 
+/* ===== 9.0: شريط السياق، خط الفترة، شريط الشهور، وصفوف النتيجة ===== */
+function ZakatScreen(p){
+  return H("div", null,
+    H("div", { style: { maxWidth: 1180, margin: "0 auto", padding: "12px 14px 0" } },
+      V12CtxBar({ company: p.company, period: p.period, onCompanies: p.onCompanies, onPrev: p.onPrev, onNext: p.onNext })),
+    H(ZakatModule, { data: p.data, setData: p.setData, readOnly: p.readOnly, savedClass: p.savedClass, companyName: p.companyName }));
+}
+
+function V12Chev(dir){
+  return H("svg", { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" },
+    H("path", { d: dir === "next" ? P.back : P.chev }));
+}
+function V12CtxBar(p){
+  const per = p.period;
+  const label = per ? (MONTH_NAMES[per.month - 1] + " " + per.year) : (p.year ? ("سنة " + p.year) : "—");
+  return H("div", { className: "v12ctx no-print" },
+    H("button", { className: "co", onClick: p.onCompanies || null, disabled: !p.onCompanies, title: "الشركات والفروع" },
+      H("svg", { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.layers })),
+      H("span", null, p.company ? p.company.name : "")),
+    H("div", { className: "mon" },
+      p.mode === "year" ? null : H("button", { className: "v12ctxb", onClick: p.onPrev || null, disabled: !p.onPrev, title: "الشهر السابق", "aria-label": "الشهر السابق" }, V12Chev("prev")),
+      H("b", null, label),
+      p.mode === "year" ? null : H("button", { className: "v12ctxb", onClick: p.onNext || null, disabled: !p.onNext, title: "الشهر التالي", "aria-label": "الشهر التالي" }, V12Chev("next"))));
+}
+function V12Hero(p){
+  const f = p.figures || {};
+  const per = p.period;
+  return H("div", { className: "v12hero" },
+    H("div", { className: "lb" }, per ? ("صافي ربح " + MONTH_NAMES[per.month - 1]) : "صافي الربح"),
+    H("div", { className: "big" }, money(f.netProfit), H("small", null, "ج.م")),
+    H("div", { className: "sub" },
+      H("div", null, "إجمالي الأصول", H("b", null, money(f.totalAssets))),
+      H("div", null, "صافي المبيعات", H("b", null, money(f.netSales)))));
+}
+function V12Pipe(p){
+  const rows = p.rows || [];
+  const total = rows.length;
+  const classified = rows.filter(function(r){ return !!r.category; }).length;
+  const has = total > 0;
+  const clsDone = has && classified === total;
+  const st = function(cls, icon, t, d, on){
+    return H("button", { className: "v12st " + cls, onClick: on || null, disabled: !on, title: t },
+      H("div", { className: "i" }, H("svg", { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P[icon] || P.file }))),
+      H("div", { className: "t" }, t),
+      H("div", { className: "d" }, d));
+  };
+  return H("div", null,
+    H("div", { className: "v12pipe" },
+      st(has ? "ok" : "warn", has ? "check" : "upload", "الميزان", has ? "مرفوع" : "ناقص", p.onTrial),
+      st(!has ? "idle" : clsDone ? "ok" : "warn", clsDone ? "check" : "calc", "التصنيف", !has ? "بعد الميزان" : clsDone ? "مكتمل" : (total - classified) + " حساب", p.onClassify),
+      st(clsDone ? "ok" : "idle", clsDone ? "check" : "file", "القوائم", clsDone ? "جاهزة" : "بعد التصنيف", p.onLibrary)),
+    p.action || null);
+}
+function V12MonthStrip(p){
+  const ms = p.months || [];
+  const mx = ms.reduce(function(a, x){ return Math.max(a, Math.abs((x.net || 0))); }, 1) || 1;
+  return H("div", { className: "v12strip" }, ms.map(function(x){
+    const h = x.per ? Math.max(16, Math.round(Math.abs(x.net || 0) / mx * 100)) : 8;
+    return H("button", {
+      key: x.m,
+      className: "sb" + (x.m === p.current ? " on" : "") + (x.per ? "" : " empty"),
+      onClick: function(){ if (x.per && p.onPick) p.onPick(x.per.id); else if (!x.per && p.onUpload) p.onUpload(); },
+      title: MONTH_NAMES[x.m - 1] + (x.per ? " — " + money(x.net) : " — مش مرفوع")
+    }, H("i", { style: { height: h + "%" } }), H("span", null, x.m));
+  }));
+}
+function V12ResultRows(p){
+  const r = function(k, label, icon, tint, fg){
+    return H("button", { key: k, className: "v12row", onClick: function(){ p.onReport(k); } },
+      H("div", { className: "ib", style: { background: tint, color: fg } },
+        H("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P[icon] || P.file }))),
+      H("div", { className: "nm" }, label),
+      H("span", { style: { color: "#C3D0E2" } }, H("svg", { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.chev }))));
+  };
+  return H("div", { className: "v12list", style: { marginTop: 10 } },
+    r("income_monthly", "قائمة الدخل الشهري", "file", "#EAF1FB", V.blue),
+    r("balance", "المركز المالي", "scale", V.brickSoft, V.brick),
+    r("equity", "التغير في حقوق الملكية", "trend", "#E9EFF8", V.deep),
+    H("button", { className: "v12row", style: { background: "#F7FAFF" }, onClick: p.onLibrary },
+      H("div", { className: "ib", style: { background: "#E7EEF9", color: V.deep } },
+        H("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.grid }))),
+      H("div", { className: "nm", style: { color: V.deep } }, "كل التقارير · " + STMT_TABS.length),
+      H("span", { style: { color: V.deep } }, H("svg", { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.chev })))));
+}
+
 function V12CompanyHome(p){
   useV12();
   const [openMonths, setOpenMonths] = React.useState(function(){ try { return localStorage.getItem("selim_months_open") !== "0"; } catch (e) { return true; } });
@@ -18394,9 +18535,6 @@ function V12CompanyHome(p){
   const periods = p.periods || [];
   const years = (p.availableYears && p.availableYears.length) ? p.availableYears : [p.year];
   const cogsMethod = p.company && p.company.cogsMethod;
-  // حساب ١٢ شهر على الميزان الكامل مش رخيص (مئات الحسابات × ١٢). كان بيتعمل
-  // في كل رندر — أي ضغطة على سنة أو فتح/قفل قسم بتعيده كله. بنخزّنه زي ما
-  // لوحة القيادة القديمة كانت بتعمل.
   const monthData = React.useMemo(() => {
     const yp = periods.filter(x => x.year === p.year);
     const byMonth = {};
@@ -18404,66 +18542,67 @@ function V12CompanyHome(p){
     const out = [];
     for (let m = 1; m <= 12; m++) {
       const per = byMonth[m];
-      let net = null, classified = false;
+      let net = null, classified = false, fig = null;
       if (per && per.rows) {
         try {
-          const f = computeFigures(per.rows, per.openingInventory || 0, cogsMethod);
-          net = f.netProfit;
+          fig = computeFigures(per.rows, per.openingInventory || 0, cogsMethod);
+          net = fig.netProfit;
           classified = per.rows.length > 0 && per.rows.every(r => !!r.category);
         } catch (e) { net = null; }
       }
-      out.push({ m: m, per: per, net: net, classified: classified });
+      out.push({ m: m, per: per, net: net, classified: classified, fig: fig });
     }
     return { months: out, count: yp.length };
   }, [periods, p.year, cogsMethod]);
+  const sortedYear = periods.filter(x => x.year === p.year).slice().sort(function(a, b){ return a.month - b.month; });
+  const active = (p.activeId && sortedYear.find(function(x){ return x.id === p.activeId; })) || sortedYear[sortedYear.length - 1] || null;
+  const activeIdx = active ? sortedYear.findIndex(function(x){ return x.id === active.id; }) : -1;
+  const cur = active ? monthData.months[active.month - 1] : null;
+  const figures = cur && cur.fig ? cur.fig : {};
+  const rows = active ? (active.rows || []) : [];
+  const total = rows.length, classified = rows.filter(function(r){ return !!r.category; }).length;
+  const clsDone = total > 0 && classified === total;
+  const action = !active
+    ? H("button", { className: "v12act", style: { background: V.brick, color: "#fff", justifyContent: "center", marginTop: 10 }, onClick: p.onUpload }, "ارفع ميزان الشهر")
+    : !clsDone
+      ? H("button", { className: "v12act", style: { background: V.brick, color: "#fff", justifyContent: "center", marginTop: 10 }, onClick: function(){ p.onClassify(active.id); } }, "كمّل تصنيف " + (total - classified) + " حساب")
+      : null;
   const tiles = monthData.months.map(x => {
-    const per = x.per, net = x.net, classified = x.classified;
+    const per = x.per, net = x.net, classified2 = x.classified;
     return H("button", { key: x.m, className: "v12tile" + (per ? "" : " empty"), onClick: () => per ? p.onOpenMonth(per.id) : p.onUpload() },
       H("div", { className: "m" }, MONTH_NAMES[x.m - 1]),
       per ? H("div", { className: "v" }, money(net)) : null,
       H("div", { className: "d" },
         H("i", { className: per ? "ok" : "" }),
-        H("i", { className: per ? (classified ? "ok" : "warn") : "" }),
-        H("i", { className: per ? "ok" : "" }))
-    );
+        H("i", { className: per ? (classified2 ? "ok" : "warn") : "" }),
+        H("i", { className: per ? "ok" : "" })));
   });
   const count = monthData.count;
   return H("div", null,
-    H("div", { className: "v12hdr" },
-      H("div", { className: "row" },
-        icb(P.back, p.onBack, "رجوع"),
-        H("div", { style: { flex: 1, minWidth: 0 } },
-          H("div", { className: "t1" }, p.company ? p.company.name : ""),
-          H("div", { className: "t2" }, count + " شهور مرفوعة في " + p.year)),
-        H("div", { className: "v12icb", style: { background: V.deep, color: "#fff", fontWeight: 700, fontSize: 12 } }, p.roleLabel || "")
-      )),
     H("div", { className: "v12wrap" },
-      H("div", { className: "v12years" }, years.map(y => H("button", { key: y, className: y === p.year ? "on" : "", onClick: () => p.onPickYear(y) }, y))),
-      H("button", { className: "v12sec v12sectog", onClick: toggleMonths, "aria-expanded": openMonths },
-        H("div", { className: "h" }, "شهور " + p.year),
+      years.length > 1 ? H("div", { className: "v12years" }, years.map(y => H("button", { key: y, className: y === p.year ? "on" : "", onClick: () => p.onPickYear(y) }, y))) : null,
+      V12CtxBar({ company: p.company, period: active, onCompanies: p.onCompanies, onPrev: activeIdx > 0 ? function(){ p.onOpenMonth(sortedYear[activeIdx - 1].id); } : null, onNext: activeIdx >= 0 && activeIdx < sortedYear.length - 1 ? function(){ p.onOpenMonth(sortedYear[activeIdx + 1].id); } : null }),
+      V12Hero({ period: active, figures: figures }),
+      H("div", { className: "v12list", style: { marginTop: 10, padding: "10px 12px 6px" } },
+        H("div", { style: { display: "flex", alignItems: "baseline", gap: 8 } },
+          H("div", { style: { fontSize: 12, fontWeight: 700, color: V.ink } }, "شهور " + p.year),
+          H("div", { style: { fontSize: 10.5, color: V.muted } }, count + " من 12")),
+        V12MonthStrip({ months: monthData.months, current: active ? active.month : 0, onPick: p.onOpenMonth, onUpload: p.onUpload })),
+      V12Pipe({ rows: rows, onTrial: active ? function(){ p.onOpenMonth(active.id); } : p.onUpload, onClassify: active ? function(){ p.onClassify(active.id); } : null, onLibrary: p.onLibrary, action: action }),
+      V12ResultRows({ onReport: p.onReport, onLibrary: p.onLibrary }),
+      H("button", { className: "v12sec v12sectog", onClick: toggleMonths, "aria-expanded": openMonths, style: { marginTop: 12 } },
+        H("div", { className: "h" }, "كل الشهور"),
         H("div", { className: "s" }, count + " من 12 مرفوعة"),
         openMonths ? null : H("span", { className: "v12hint" }, "اضغط هنا",
-          H("svg",{width:11,height:11,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2.6,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:"M6 9l6 6 6-6"}))),
+          H("svg", { width: 11, height: 11, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.6, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: "M6 9l6 6 6-6" }))),
         H("span", { className: "v12chev" + (openMonths ? " on" : "") },
-          H("svg",{width:15,height:15,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:"M6 9l6 6 6-6"})))),
+          H("svg", { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: "M6 9l6 6 6-6" })))),
       H("div", { className: "v12fold" + (openMonths ? " on" : "") }, H("div", null, H("div", { className: "v12grid" }, tiles))),
-      H("button", { className: "v12act", onClick: p.onLibrary },
-        H("div", { className: "ib", style: { background: "#EAF1FB", color: V.blue } }, H("svg",{width:19,height:19,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.file}))),
-        H("div", { style: { flex: 1, minWidth: 0 } },
-          H("div", { className: "nm", style: { display: "flex", alignItems: "center", gap: 6 } }, "مكتبة التقارير",
-            H("span", { className: "v12hint v12hintin" }, "اضغط هنا",
-              H("svg",{width:10,height:10,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2.6,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:"M6 9l6 6 6-6"})))),
-          H("div", { className: "mt" }, "كل القوائم والتقارير في مكان واحد")),
-        H("span", { style: { color: "#B9C7DA" } }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.chev})))),
-      H("button", { className: "v12act", onClick: p.onZakat },
-        H("div", { className: "ib gold", style: { background: V.brickSoft, color: V.brick } }, H("svg",{width:19,height:19,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.bank}))),
+      H("button", { className: "v12act", onClick: p.onZakat, style: { marginTop: 10 } },
+        H("div", { className: "ib gold", style: { background: V.brickSoft, color: V.brick } }, H("svg", { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.bank }))),
         H("div", { style: { flex: 1 } }, H("div", { className: "nm" }, "الزكاة " + p.year), H("div", { className: "mt" }, "الوعاء والنصاب وحصص الشركاء")),
-        H("span", { style: { color: "#B9C7DA" } }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.chev})))),
-      H("div", { className: "v12note" }, "كل شهر بيحتفظ بميزانه وتصنيفه وقوائمه. اختار شهر تفتحه.")
-    ),
-    p.canUpload ? H("button", { className: "v12fab", onClick: p.onUpload, title: "رفع ميزان" },
-      H("svg",{width:26,height:26,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2.1,strokeLinecap:"round"}, H("path",{d:P.plus}))) : null
-  );
+        H("span", { style: { color: "#B9C7DA" } }, H("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.chev })))),
+      H("div", { className: "v12note" }, "كل شهر بيحتفظ بميزانه وتصنيفه وقوائمه. اختار شهر من الشريط أو من «كل الشهور».")));
 }
 
 /* ---- month screen ---- */
@@ -18471,92 +18610,101 @@ function V12Month(p){
   useV12();
   const per = p.period;
   const f = p.figures || {};
-  const tabs = [["rep","القوائم"],["trial","الميزان"],["cls","التصنيف"]];
   const tab = p.tab || "rep";
   const rows = (per && per.rows) || [];
-  const quick = [["income_monthly","قائمة الدخل الشهري"],["balance","المركز المالي"],["debtors_top","أكبر العملاء مديونية"],["expense_review","مقارنة المصروفات بالمبيعات"],["equity","التغير في حقوق الملكية"]];
   const catNames = { revenue:"إيرادات", sales_returns:"مردودات", sales_discounts:"خصومات", cogs:"تكلفة مبيعات", opex:"مصروفات", asset_current:"أصول متداولة", asset_noncurrent:"أصول غير متداولة", liability_current:"التزامات", equity:"حقوق ملكية", tax:"ضرائب", other_income:"إيرادات أخرى", other_expense:"مصروفات أخرى", ignore:"مستبعد" };
   const counts = {};
   rows.forEach(r => { const k = r.category || "غير مصنّف"; counts[k] = (counts[k] || 0) + 1; });
   const classifiedCount = rows.filter(r => !!r.category).length;
   const pct = rows.length ? Math.round(classifiedCount * 100 / rows.length) : 0;
+  const total = rows.length, classified = classifiedCount;
+  const clsDone = total > 0 && classified === total;
+  const action = !per ? null : !clsDone
+    ? H("button", { className: "v12act", style: { background: V.brick, color: "#fff", justifyContent: "center", marginTop: 10 }, onClick: function(){ p.onTab("cls"); } }, "كمّل تصنيف " + (total - classified) + " حساب")
+    : null;
   return H("div", null,
-    H("div", { className: "v12mbar" },
-      H("div", { className: "row", style: { display: "flex", alignItems: "center", gap: 9, maxWidth: 760, margin: "0 auto" } },
-        icb(P.back, p.onBack, "رجوع"),
-        H("div", { style: { flex: 1, minWidth: 0, fontSize: 12, color: V.muted, fontWeight: 600 } }, p.company ? p.company.name : ""),
-        H("div", { className: "v12stepper" },
-          H("button", { onClick: p.onPrev, title: "الشهر السابق" }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.back}))),
-          H("span", { className: "cur" }, per ? (MONTH_NAMES[per.month - 1] + " " + per.year) : "—"),
-          H("button", { onClick: p.onNext, title: "الشهر التالي" }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.chev}))))
-      )),
     H("div", { className: "v12wrap" },
-      H("div", { className: "v12hero" },
-        H("div", { className: "lb" }, "صافي ربح " + (per ? MONTH_NAMES[per.month - 1] : "")),
-        H("div", { className: "big" }, money(f.netProfit), H("small", null, "ج.م")),
-        H("div", { className: "sub" },
-          H("div", null, "إجمالي الأصول", H("b", null, money(f.totalAssets))),
-          H("div", null, "صافي المبيعات", H("b", null, money(f.netSales))))),
-      H("div", { className: "v12seg" }, tabs.map(t => H("button", { key: t[0], className: tab === t[0] ? "on" : "", onClick: () => p.onTab(t[0]) }, t[1]))),
-      tab === "rep" ? H("div", { className: "v12list" },
-        quick.map(q => H("button", { key: q[0], className: "v12row", onClick: () => p.onReport(q[0]) },
-          H("div", { className: "ib", style: { background: "#EAF1FB", color: V.blue } }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P[ICON_BY_KEY[q[0]]] || P.file}))),
-          H("div", { className: "nm" }, q[1]),
-          H("span", { style: { color: "#C3D0E2" } }, H("svg",{width:14,height:14,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.chev}))))),
-        H("button", { className: "v12row", style: { background: "#F7FAFF" }, onClick: p.onLibrary },
-          H("div", { className: "ib", style: { background: "#E7EEF9", color: V.deep } }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.grid}))),
-          H("div", { className: "nm", style: { color: V.deep } }, "كل التقارير"),
-          H("span", { style: { color: V.deep } }, H("svg",{width:14,height:14,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.chev}))))
-      ) : null,
-      tab === "trial" ? (rows.length ? H("div", { className: "v12list", style: { padding: "4px 12px 8px" } },
+      V12CtxBar({ company: p.company, period: per, onCompanies: p.onCompanies, onPrev: p.onPrev, onNext: p.onNext }),
+      H("div", { className: "v12mini" },
+        H("div", null, H("span", null, "صافي الربح"), H("b", null, money(f.netProfit || 0))),
+        H("div", null, H("span", null, "صافي المبيعات"), H("b", null, money(f.netSales || 0))),
+        H("div", null, H("span", null, "إجمالي الأصول"), H("b", null, money(f.totalAssets || 0)))),
+      V12Pipe({ rows: rows, onTrial: function(){ p.onTab("trial"); }, onClassify: function(){ p.onTab("cls"); }, onLibrary: p.onLibrary, action: action }),
+      tab === "rep" ? V12ResultRows({ onReport: p.onReport, onLibrary: p.onLibrary }) : null,
+      tab === "trial" ? (rows.length ? H("div", { className: "v12list", style: { padding: "4px 12px 8px", marginTop: 10 } },
         H("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11.6 } },
           H("tbody", null, rows.map((r, i) => H("tr", { key: i },
             H("td", { style: { padding: "7px 4px", borderBottom: "1px solid #F1F4F9", color: V.ink } }, r.name),
             H("td", { style: { padding: "7px 4px", borderBottom: "1px solid #F1F4F9", textAlign: "left", fontVariantNumeric: "tabular-nums", direction: "ltr", whiteSpace: "nowrap", color: V.deep, fontWeight: 600 } }, moneyNeg((r.debit || 0) - (r.credit || 0))))))
         )) : H("div", { className: "v12empty" }, "مفيش ميزان محفوظ للشهر ده.")) : null,
-      tab === "cls" ? H("div", null,
+      tab === "cls" ? H("div", { style: { marginTop: 10 } },
         H("div", { style: { background: "#fff", borderRadius: 18, padding: "13px 14px", boxShadow: "0 2px 12px rgba(10,27,51,.06)" } },
           H("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
             H("div", { style: { fontSize: 12.6, fontWeight: 700, color: V.ink } }, "التصنيف"),
-            H("div", { style: { fontSize: 11, fontWeight: 700, color: pct === 100 ? "#1E7A55" : V.brick } }, pct === 100 ? "مكتمل" : (rows.length - classifiedCount) + " حساب محتاج تصنيف")),
+            H("div", { style: { fontSize: 11, fontWeight: 700, color: pct === 100 ? "#1F5FBF" : V.brick } }, pct === 100 ? "مكتمل" : (rows.length - classifiedCount) + " حساب محتاج تصنيف")),
           H("div", { style: { height: 7, borderRadius: 6, background: "#EAF1FB", marginTop: 9, overflow: "hidden" } },
             H("div", { style: { width: pct + "%", height: "100%", background: "linear-gradient(90deg,#1F5FBF,#4C8BE0)" } })),
           H("div", { style: { fontSize: 10.4, color: V.muted, marginTop: 6 } }, classifiedCount + " من " + rows.length + " حساب مصنّف")),
         H("div", { className: "v12list", style: { marginTop: 10 } },
           Object.keys(counts).map(k => H("div", { key: k, className: "v12row", style: { cursor: "default" } },
             H("div", { className: "nm" }, catNames[k] || k),
-            H("div", { className: "vl", style: { color: k === "غير مصنّف" ? V.brick : V.deep } }, counts[k])))),
-        H("div", { className: "v12note" }, "التصنيف بيتحفظ تلقائياً مع الفترة. لو عايز تغيّر تصنيف حساب، افتح القوائم واختار الحساب من القائمة المنسدلة جنبه.")) : null
-    ),
-    p.canUpload ? H("button", { className: "v12fab", onClick: p.onUpload, title: "رفع ميزان" },
-      H("svg",{width:26,height:26,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2.1,strokeLinecap:"round"}, H("path",{d:P.plus}))) : null
-  );
+            H("div", { className: "vl", style: { color: k === "غير مصنّف" ? V.brick : V.deep } }, counts[k]))))) : null));
 }
 
 /* ---- library ---- */
 function V12Library(p){
   useV12();
-  const groups = (typeof STMT_SECTIONS !== "undefined") ? STMT_SECTIONS : [];
+  const [q, setQ] = React.useState("");
   const byKey = {};
   (typeof STMT_TABS !== "undefined" ? STMT_TABS : []).forEach(t => { byKey[t.key] = t; });
+  const fams = (typeof STMT_FAMILIES !== "undefined") ? STMT_FAMILIES : [];
+  const norm = function(v){ return String(v || "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[\u064B-\u0652]/g, "").trim(); };
+  const nq = norm(q);
+  const hit = function(label){ return !nq || norm(label).indexOf(nq) >= 0; };
+  const readRecent = function(){ try { const a = JSON.parse(localStorage.getItem("selim_recent") || "[]"); return Array.isArray(a) ? a.filter(k => byKey[k]).slice(0, 4) : []; } catch (e) { return []; } };
+  const [recent, setRecent] = React.useState(readRecent);
+  const pick = function(k){
+    try {
+      const cur = readRecent().filter(x => x !== k);
+      cur.unshift(k);
+      localStorage.setItem("selim_recent", JSON.stringify(cur.slice(0, 4)));
+      setRecent(cur.slice(0, 4));
+    } catch (e) {}
+    p.onPick(k);
+  };
+  const tile = function(k){
+    const t = byKey[k];
+    if (!t) return null;
+    const ic = ICON_BY_KEY[k] || "file";
+    const tint = k === "balance" || k === "partners" ? V.brickSoft : (k === "home" ? "#E7EEF9" : "#EAF1FB");
+    const fg = k === "balance" || k === "partners" ? V.brick : (k === "home" ? V.deep : V.blue);
+    return H("button", { key: k, className: "v12tile2", onClick: function(){ pick(k); } },
+      H("div", { className: "ti", style: { background: tint, color: fg } },
+        H("svg", { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P[ic] || P.file }))),
+      H("div", { className: "tt" }, t.label));
+  };
+  const groups = fams.map(function(f){
+    const keys = f.keys.filter(function(k){ return byKey[k] && hit(byKey[k].label); });
+    if (!keys.length) return null;
+    return H("div", { key: f.title },
+      H("div", { className: "v12grp" }, f.title),
+      H("div", { className: "v12fam" }, keys.map(tile)));
+  }).filter(Boolean);
   return H("div", null,
     H("div", { className: "v12hdr" },
       H("div", { className: "row" },
         icb(P.back, p.onBack, "رجوع"),
         H("div", { style: { flex: 1, minWidth: 0 } },
-          H("div", { className: "t1" }, "مكتبة التقارير"),
-          H("div", { className: "t2" }, (p.company ? p.company.name : "") + " · " + (typeof STMT_TABS !== "undefined" ? STMT_TABS.length : 0) + " تقرير · نسخة " + APP_VERSION)))),
+          H("div", { className: "t1" }, "التقارير"),
+          H("div", { className: "t2" }, (p.company ? p.company.name : "") + " · " + STMT_TABS.length + " تقرير في " + fams.length + " عائلات")))),
     H("div", { className: "v12wrap" },
-      groups.map(g => H("div", { key: g.title },
-        H("div", { className: "v12grp" }, g.title),
-        H("div", { className: "v12list" }, g.keys.filter(k => byKey[k]).map(k => H("button", { key: k, className: "v12row", onClick: () => p.onPick(k) },
-          H("div", { className: "ib", style: { background: "#EAF1FB", color: V.blue } }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P[ICON_BY_KEY[k]] || P.file}))),
-          H("div", { className: "nm" }, byKey[k].label),
-          H("span", { style: { color: "#C3D0E2" } }, H("svg",{width:14,height:14,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.chev}))))))))
-    ),
-    p.canUpload ? H("button", { className: "v12fab", onClick: p.onUpload, title: "رفع ميزان" },
-      H("svg",{width:26,height:26,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2.1,strokeLinecap:"round"}, H("path",{d:P.plus}))) : null
-  );
+      H("div", { className: "v12search" },
+        H("svg", { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.search })),
+        H("input", { value: q, onChange: function(e){ setQ(e.target.value); }, placeholder: "ابحث باسم التقرير…", "aria-label": "ابحث في التقارير" })),
+      !nq && recent.length ? H("div", null,
+        H("div", { className: "v12grp" }, "آخر ما فتحت"),
+        H("div", { className: "v12fam" }, recent.map(tile))) : null,
+      groups.length ? groups : H("div", { className: "v12empty2" }, "مفيش تقرير بالاسم ده.")));
 }
 
 /* ---- report bar ---- */
@@ -18582,6 +18730,15 @@ function V12ReportBar(p){
       H("div", { className: "v12sheet" },
         H("div", { className: "v12grab" }),
         H("div", { className: "v12sh" }, H("div", { className: "t" }, "تصدير"), H("button", { className: "v12icb", onClick: () => setSheet(false) }, "✕")),
+        H("div", { className: "v12exrow" },
+          H("div", { className: "v12a4", "aria-hidden": "true" },
+            H("i", { className: "h" }), H("i", null), H("i", null), H("i", null), H("i", { style: { width: "78%" } }),
+            H("i", null), H("i", { style: { width: "64%" } }), H("i", null), H("i", { style: { width: "86%" } }),
+            H("span", null, "A4 · تلقائي")),
+          H("div", { className: "v12exinfo" },
+            H("div", { className: "k" }, "ورق A4 · اتجاه أوتوماتيك"),
+            H("div", { className: "s" }, "خط أوضح · من غير علامة مائية"),
+            H("div", { className: "s" }, "التقرير الحالي، أو كل القوائم، أو الشهر كله"))),
         H("div", null, p.children))) : null);
 }
 
