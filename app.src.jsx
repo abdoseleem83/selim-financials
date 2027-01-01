@@ -367,7 +367,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.10";
+const APP_VERSION = "9.12";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -5119,7 +5119,7 @@ function exportWorkbook({
           sz: 13,
           align: "center"
         }
-      }, {}, {}, {}, {}, {}, {}],
+      }, {}, {}, {}, {}, {}],
       merge: {
         s: {
           r: 0,
@@ -5127,7 +5127,7 @@ function exportWorkbook({
         },
         e: {
           r: 0,
-          c: 6
+          c: 5
         }
       }
     }, {
@@ -5138,9 +5138,10 @@ function exportWorkbook({
         }
       }, {}, {}, N(profitDist.netProfit, {
         bold: true
-      }), {}, {}, {}]
+      }), {}, {}]
     }, {
-      cells: ["الشريك", "رأس المال", "النسبة", "نصيبه من الربح", "جاري الشريك", "الإجمالي", "زكاة السنة المالية"].map(H)
+      /* 9.12: قائمة توزيع الأرباح من غير عمود الزكاة (الزكاة ليها شيت لوحدها) */
+      cells: ["الشريك", "رأس المال", "النسبة", "نصيبه من الربح", "جاري الشريك", "الإجمالي"].map(H)
     }];
     profitDist.partners.forEach(p => rows.push({
       cells: [{
@@ -5159,9 +5160,6 @@ function exportWorkbook({
         bold: true,
         color: "FF1E7B4A"
       }), N(p.currentBal), N(p.net, {
-        bold: true
-      }), N(p.zakat, {
-        color: "FFB8892B",
         bold: true
       })]
     }));
@@ -5182,9 +5180,9 @@ function exportWorkbook({
           ...T,
           align: "left"
         }
-      }, N(t.profitShare, T), N(t.currentBal, T), N(t.net, T), N(t.zakat, T)]
+      }, N(t.profitShare, T), N(t.currentBal, T), N(t.net, T)]
     });
-    XLSX.utils.book_append_sheet(wb, buildSheet(rows, [28, 16, 10, 18, 16, 18, 18]), clip("توزيع الأرباح"));
+    XLSX.utils.book_append_sheet(wb, buildSheet(rows, [28, 16, 10, 18, 16, 18]), clip("توزيع الأرباح"));
   }
   if (which.includes("fixed_assets") && fixedAssets && !fixedAssets.empty) {
     const H = v => ({
@@ -9018,13 +9016,13 @@ function PdDist({ dist, companyName, yearLabel, upToLabel, zakatNote, hasZakat }
     { label: "صافي ربح السنة القابل للتوزيع", value: pdNum(dist.netProfit), sub: "عن سنة " + yearLabel },
     { label: "رأس المال", value: pdNum(t.capital), sub: ps.length + " شريك" },
     { label: "نصيب الشركاء من الربح", value: pdNum(t.profitShare), sub: "التوزيع بنسبة رأس المال" },
-    { label: "إجمالي المستحق للشركاء", value: pdNum(t.net), sub: "رأس المال + نصيبه من الربح + جاري الشريك", tone: "alt" }
+    { label: "إجمالي المستحق للشركاء", value: pdNum(t.net), sub: "نصيب الربح + جاري الشريك", tone: "alt" }
   ];
+  /* 9.12: مفيش أي كلام عن الزكاة في قائمة توزيع الأرباح — الزكاة ليها شيت لوحدها */
   const noteLines = [
-    hasZakat ? "زكاة السنة المالية من تقرير «حساب الزكاة»، وهي للعلم فقط ومش متخصومة من المستحق." : "لسه ماتحسبتش زكاة للشركة.",
-    "التوزيع بنسبة رأس المال، و«الإجمالي» = رأس المال + نصيبه من الربح + رصيد جاري الشريك (المسحوبات بالسالب)."
+    "التوزيع بنسبة رأس المال (رأس المال عمود للنسبة بس ومش داخل في أي جمع)، و«الإجمالي» = نصيبه من الربح + رصيد جاري الشريك (المسحوبات بالسالب)."
   ];
-  if (zakatNote) noteLines.push(zakatNote);
+  if (dist.currentNote) noteLines.push(dist.currentNote);
   if (dist.splits && dist.splits.length) noteLines.push("رأس مال " + [...new Set(dist.splits.map(x => x.from))].join("، ") + " مقسّم: " + dist.splits.map(x => x.name + " " + pdNum(x.capital)).join(" + ") + ".");
   /* 9.9: بعض المسارات بتبعت أسماء جاري غير المنسوبة ككائنات {name} — بناخد الاسم
      دايمًا عشان ما يتطبعش [object Object] في الورقة */
@@ -9045,8 +9043,7 @@ function PdDist({ dist, companyName, yearLabel, upToLabel, zakatNote, hasZakat }
         H("th", { className: "p", style: { width: 96 } }, "النسبة"),
         H("th", { className: "n", style: wN }, "نصيبه من الربح"),
         H("th", { className: "n", style: wN }, "جاري الشريك"),
-        H("th", { className: "n", style: wN }, "الإجمالي"),
-        H("th", { className: "n", style: wN }, "زكاة السنة المالية"))),
+        H("th", { className: "n", style: wN }, "الإجمالي"))),
       H("tbody", null,
         ps.map((p, i) => H("tr", { className: "pd-it", key: i },
           H("td", { className: "i" }, i + 1),
@@ -9055,8 +9052,7 @@ function PdDist({ dist, companyName, yearLabel, upToLabel, zakatNote, hasZakat }
           H("td", { className: "p" }, (p.pct * 100).toFixed(2) + "%"),
           H("td", { className: "n", style: { fontWeight: 700 } }, pdNum(p.profitShare)),
           H("td", { className: "n" }, pdNum(p.currentBal)),
-          H("td", { className: "n", style: { fontWeight: 700 } }, pdNum(p.net)),
-          H("td", { className: "n" }, pdNum(p.zakat)))),
+          H("td", { className: "n", style: { fontWeight: 700 } }, pdNum(p.net)))),
         H("tr", { className: "pd-grand" },
           H("td", null, ""),
           H("td", null, "الإجمالي"),
@@ -9064,8 +9060,7 @@ function PdDist({ dist, companyName, yearLabel, upToLabel, zakatNote, hasZakat }
           H("td", { className: "p" }, "100%"),
           H("td", { className: "n" }, pdNum(t.profitShare)),
           H("td", { className: "n" }, pdNum(t.currentBal)),
-          H("td", { className: "n" }, pdNum(t.net)),
-          H("td", { className: "n" }, pdNum(t.zakat))))),
+          H("td", { className: "n" }, pdNum(t.net))))),
     H("div", { className: "pd-notes pd-distx" },
       H("div", { className: "pd-notes-h" }, "ملاحظات"),
       noteLines.map((ln, i) => H("div", { key: i, className: "pd-note-r" }, "• " + ln)),
@@ -9388,9 +9383,7 @@ function ProfitDistribution({
     style: th
   }, "\u062C\u0627\u0631\u064A \u0627\u0644\u0634\u0631\u064A\u0643"), /*#__PURE__*/React.createElement("th", {
     style: th
-  }, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A"), /*#__PURE__*/React.createElement("th", {
-    style: th
-  }, "\u0632\u0643\u0627\u0629 \u0627\u0644\u0633\u0646\u0629 \u0627\u0644\u0645\u0627\u0644\u064A\u0629"))), /*#__PURE__*/React.createElement("tbody", null, partners.map((p, i) => /*#__PURE__*/React.createElement("tr", {
+  }, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A"))), /*#__PURE__*/React.createElement("tbody", null, partners.map((p, i) => /*#__PURE__*/React.createElement("tr", {
     key: i,
     style: {
       borderBottom: "1px solid #E3E9EF",
@@ -9423,13 +9416,7 @@ function ProfitDistribution({
       ...td,
       fontWeight: 700
     }
-  }, fmt(p.net)), /*#__PURE__*/React.createElement("td", {
-    style: {
-      ...td,
-      color: GOLD,
-      fontWeight: 700
-    }
-  }, fmt(p.zakat)))), /*#__PURE__*/React.createElement("tr", {
+  }, fmt(p.net)))), /*#__PURE__*/React.createElement("tr", {
     style: {
       background: INK,
       color: "#fff",
@@ -9451,16 +9438,14 @@ function ProfitDistribution({
     style: td
   }, fmt(totals.currentBal)), /*#__PURE__*/React.createElement("td", {
     style: td
-  }, fmt(totals.net)), /*#__PURE__*/React.createElement("td", {
-    style: td
-  }, fmt(totals.zakat))))), /*#__PURE__*/React.createElement("div", {
+  }, fmt(totals.net))))), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "10px 14px",
       fontSize: 10.5,
       color: "#64748B",
       lineHeight: 1.8
     }
-  }, hasZakat ? "زكاة السنة المالية من تقرير «حساب الزكاة»، وهي للعلم فقط ومش متخصومة من المستحق." : "لسه ماتحسبتش زكاة للشركة — ارفع ميزان الزكاة من تبويب الزكاة.", zakatNote ? ` ${zakatNote}` : "", "\u0627\u0644\u062A\u0648\u0632\u064A\u0639 \u0628\u0646\u0633\u0628\u0629 \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644. \xAB\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\xBB = \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 + \u0646\u0635\u064A\u0628\u0647 \u0645\u0646 \u0627\u0644\u0631\u0628\u062D + \u0631\u0635\u064A\u062F \u062C\u0627\u0631\u064A \u0627\u0644\u0634\u0631\u064A\u0643 (\u0627\u0644\u0645\u0633\u062D\u0648\u0628\u0627\u062A \u0628\u0627\u0644\u0633\u0627\u0644\u0628).", dist.splits.length > 0 && ` رأس مال ${[...new Set(dist.splits.map(x => x.from))].join("، ")} مقسّم: ${dist.splits.map(x => `${x.name} ${fmt(x.capital)}`).join(" + ")}.`, dist.unmatched && dist.unmatched.length > 0 && ` جاري غير منسوب لشريك (${dist.unmatched.map(u => typeof u === "string" ? u : (u && u.name ? String(u.name) : "")).filter(Boolean).join("، ")}) اتوزّع بنسب رأس المال.`), dist.warnings.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, "\u0627\u0644\u062A\u0648\u0632\u064A\u0639 \u0628\u0646\u0633\u0628\u0629 \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644. \xAB\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\xBB = \u0646\u0635\u064A\u0628\u0647 \u0645\u0646 \u0627\u0644\u0631\u0628\u062D + \u0631\u0635\u064A\u062F \u062C\u0627\u0631\u064A \u0627\u0644\u0634\u0631\u064A\u0643 (\u0627\u0644\u0645\u0633\u062D\u0648\u0628\u0627\u062A \u0628\u0627\u0644\u0633\u0627\u0644\u0628).", dist.currentNote ? ` ${dist.currentNote}` : "", dist.splits.length > 0 && ` رأس مال ${[...new Set(dist.splits.map(x => x.from))].join("، ")} مقسّم: ${dist.splits.map(x => `${x.name} ${fmt(x.capital)}`).join(" + ")}.`, dist.unmatched && dist.unmatched.length > 0 && ` جاري غير منسوب لشريك (${dist.unmatched.map(u => typeof u === "string" ? u : (u && u.name ? String(u.name) : "")).filter(Boolean).join("، ")}) اتوزّع بنسب رأس المال.`), dist.warnings.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       margin: "0 14px 12px",
       padding: "8px 12px",
@@ -16399,6 +16384,14 @@ function MainApp({
   }) : null;
   const lowPartners = zakatLive && zakatLive.nisab && zakatLive.baseMeetsNisab ? zakatLive.partners.filter(p => p.share < zakatLive.nisab) : [];
   const zakatNote = !zakatLive ? "" : !zakatLive.nisab ? "الزكاة صفر لأن سعر الذهب مش مدخّل في ميزان الزكاة (النصاب = صفر)." : !zakatLive.baseMeetsNisab ? `الزكاة صفر لأن وعاء الزكاة (${fmt(zakatLive.base)}) أقل من النصاب (${fmt(zakatLive.nisab)}).` : lowPartners.length ? zakatLive.perPartnerNisab ? `لا زكاة على ${lowPartners.map(p => p.name).join("، ")}: حصة كل منهم من وعاء الزكاة أقل من النصاب (${fmt(zakatLive.nisab)} = 85 جرام ذهب).` : `ملحوظة: حصة ${lowPartners.map(p => p.name).join("، ")} أقل من النصاب (${fmt(zakatLive.nisab)}) لكن النصاب محسوب على وعاء الشركة كله (حكم الخلطة). لقياسه على حصة كل شريك غيّر «قياس النصاب» من إعدادات الزكاة.` : "";
+  /* 9.11: جاري الشريك = الرصيد قبل إضافة ربح الفترة. بنلاقي الشهر اللي الربح اتضاف
+     فيه على الجاري وناخد أرصدة الشهر اللي قبله، عشان الربح ما يتحسبش مرتين. */
+  const curBeforeProfit = year => partnersCurrentBeforeProfit({
+    periods: sortedPeriods,
+    year,
+    cogsMethod: active?.cogsMethod
+  });
+  const curSourceNote = (pre, year) => !pre ? "" : pre.mode === "no-close" ? `جاري الشريك من ميزان ${MONTH_NAMES[pre.beforePeriod.month - 1]} ${pre.beforePeriod.year} — مفيش أثر لإقفال ربح ${year} على الجاري، فمفيش خصم.` : pre.mode === "opening" ? `جاري الشريك من الأرصدة الافتتاحية لسنة ${year} — قبل إضافة ربح ${year}.` : `جاري الشريك من ميزان ${MONTH_NAMES[pre.beforePeriod.month - 1]} ${pre.beforePeriod.year} — قبل إضافة ربح ${year} (الربح اتضاف على الجاري في ميزان ${MONTH_NAMES[pre.matchedPeriod.month - 1]} ${pre.matchedPeriod.year}).`;
   const buildPartnersReport = (year, adj) => {
     const yp = sortedPeriods.filter(p => p.year === year);
     const last = yp[yp.length - 1];
@@ -16411,9 +16404,11 @@ function MainApp({
     };
     const lastF = computeFigures(last.rows, 0, active?.cogsMethod);
     const zk = zakatOkFor(year) && zakatLive ? zakatLive : null;
+    const pre = curBeforeProfit(year);
     return computePartnersReport({
       netProfit: yf.netProfit,
       equityRows: lastF.equityAccountRows,
+      currentRows: pre ? pre.rows : null,
       zakatPartners: zk ? zk.partners : [],
       zakatTotal: zk ? zk.totalDue : 0,
       adjustments: adj,
@@ -16443,14 +16438,19 @@ function MainApp({
     };
     const lastF = computeFigures(last.rows, 0, active?.cogsMethod);
     const capitalRows = (lastF.equityAccountRows || []).filter(r => r.amount > 0 && equityBucketOf(r) === "capital");
+    const pre = curBeforeProfit(selectedYear);
+    const dist = computeProfitDistribution({
+      netProfit: yf.netProfit,
+      equityRows: lastF.equityAccountRows,
+      currentRows: pre ? pre.rows : null,
+      splits: profitSplits,
+      zakatPartners: zakatLive ? zakatLive.partners : [],
+      zakatTotal: zakatLive ? zakatLive.totalDue : 0
+    });
+    /* 9.11: بنقول الجاري اتقرأ من فين — الشهر اللي قبل إضافة الربح */
+    dist.currentNote = curSourceNote(pre, selectedYear);
     return {
-      dist: computeProfitDistribution({
-        netProfit: yf.netProfit,
-        equityRows: lastF.equityAccountRows,
-        splits: profitSplits,
-        zakatPartners: zakatLive ? zakatLive.partners : [],
-        zakatTotal: zakatLive ? zakatLive.totalDue : 0
-      }),
+      dist,
       capitalRows,
       upTo: `${MONTH_NAMES[last.month - 1]} ${last.year}`
     };
