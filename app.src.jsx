@@ -367,7 +367,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.0";
+const APP_VERSION = "9.0.2";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -15247,6 +15247,47 @@ function MainApp({
   const [draftOpeningInv, setDraftOpeningInv] = useState(0);
   const [draftCumulative, setDraftCumulative] = useState(true);
 
+  const [draftInfo, setDraftInfo] = useState(null); // مسودة محفوظة على الجهاز: {at, year, month}
+  const draftOriginRef = useRef(null); // بصمة المسودة الأصلية — القرار بيتسجل عليها
+  const DRAFT_DEC_KEY = "selim_draft_decision";
+  const applyDraftBundle = b => {
+    setDraftParsed(b.parsed || null);
+    setDraftClassMap(b.classMap || {});
+    setDraftRows(b.rows || null);
+    setDraftPeriodId(b.periodId || null);
+    setDraftIsNew(b.isNew !== false);
+    if (b.year) setDraftYear(b.year);
+    if (b.month) setDraftMonth(b.month);
+    setDraftOpeningInv(b.openingInv || 0);
+    setDraftCumulative(b.cumulative !== false);
+  };
+  const fmtDraftAt = ts => {
+    try { return new Date(ts).toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return ""; }
+  };
+  const restoreSavedDraft = async () => {
+    try {
+      const raw = await selimIdbGet("selim_draft");
+      if (!raw) { setDraftInfo(null); return; }
+      const b = JSON.parse(raw);
+      draftOriginRef.current = b.at || Date.now();
+      applyDraftBundle(b);
+      setDraftInfo(null);
+      setStep("upload");
+    } catch (e) {}
+  };
+  const deleteSavedDraft = async () => {
+    if (!window.confirm("نمسح المسودة المحفوظة على الجهاز؟ اللي اتحفظ على السيرفر مش بيتأثر خالص.")) return;
+    try { await selimIdbDel("selim_draft"); await selimIdbDel(DRAFT_DEC_KEY); } catch (e) {}
+    draftOriginRef.current = null;
+    setDraftInfo(null);
+  };
+  const draftBar = () => !draftInfo ? null : React.createElement("div", { className: "selim-draftbar no-print" },
+    React.createElement("div", { className: "selim-draftbar-t" }, "فيه مسودة شغل محفوظة على الجهاز" + (draftInfo.at ? " من " + fmtDraftAt(draftInfo.at) : "")),
+    React.createElement("div", { className: "selim-draftbar-s" }, (draftInfo.month && draftInfo.year ? "شهر " + draftInfo.month + "/" + draftInfo.year + " — " : "") + "لسه ما اتسجلتش على السيرفر."),
+    React.createElement("div", { className: "selim-draftbar-b" },
+      React.createElement("button", { type: "button", className: "prim", onClick: restoreSavedDraft }, "استرجاع المسودة"),
+      React.createElement("button", { type: "button", className: "ghost", onClick: deleteSavedDraft }, "مسحها")));
+
   // 8.13: خزّن المسودة على الجهاز أول ما يحصل فيها شغل، وارجّعها لو التطبيق اتقفل
   useEffect(() => {
     const hasWork = !!(draftParsed || (draftRows && draftRows.length));
@@ -15254,7 +15295,8 @@ function MainApp({
     const bundle = JSON.stringify({
       parsed: draftParsed, classMap: draftClassMap, rows: draftRows, periodId: draftPeriodId,
       isNew: draftIsNew, year: draftYear, month: draftMonth,
-      openingInv: draftOpeningInv, cumulative: draftCumulative, at: Date.now()
+      openingInv: draftOpeningInv, cumulative: draftCumulative,
+      at: draftOriginRef.current || (draftOriginRef.current = Date.now()), updatedAt: Date.now()
     });
     const t = setTimeout(() => { try { selimIdbPut("selim_draft", bundle).catch(() => {}); } catch (e) {} }, 800);
     // 8.14: نفس الحفظ بيتنادى فورًا لما التطبيق يروح للخلفية أو يتقفل
@@ -15275,16 +15317,17 @@ function MainApp({
         const b = JSON.parse(raw);
         if (!b || (!b.parsed && !(b.rows && b.rows.length))) return;
         if (draftParsed) return;
-        if (!window.confirm("لقينا مسودة شغل محفوظة على الجهاز (لسه ما اتسجلتش على السيرفر). تحب نرجّعها؟")) return;
-        setDraftParsed(b.parsed || null);
-        setDraftClassMap(b.classMap || {});
-        setDraftRows(b.rows || null);
-        setDraftPeriodId(b.periodId || null);
-        setDraftIsNew(b.isNew !== false);
-        if (b.year) setDraftYear(b.year);
-        if (b.month) setDraftMonth(b.month);
-        setDraftOpeningInv(b.openingInv || 0);
-        setDraftCumulative(b.cumulative !== false);
+        const stamp = b.at || 0;
+        setDraftInfo({ at: stamp, year: b.year || null, month: b.month || null });
+        // 9.0.2: القرار بيتسجل للمسودة نفسها، فالسؤال مبيتكررش لنفس المسودة بعد أول مرة
+        let dec = null;
+        try { const d = await selimIdbGet(DRAFT_DEC_KEY); dec = d ? JSON.parse(d) : null; } catch (e) {}
+        if (dec && dec.at === stamp) return;
+        const ok = window.confirm("لقينا مسودة شغل محفوظة على الجهاز (لسه ما اتسجلتش على السيرفر). تحب نرجّعها؟");
+        try { await selimIdbPut(DRAFT_DEC_KEY, JSON.stringify({ at: stamp, action: ok ? "restored" : "dismissed", when: Date.now() })); } catch (e) {}
+        if (!ok) return;
+        draftOriginRef.current = stamp || Date.now();
+        applyDraftBundle(b);
       } catch (e) {}
     })();
     return () => { cancelled = true; };
@@ -16181,6 +16224,10 @@ function MainApp({
     setStep("statements");
     setStmtTab("income_monthly");
     resetUploadState();
+    // 9.0.2: المسودة اتسجلت على السيرفر خلاص — بنشيل نسخة الجهاز عشان ميتسألش عنها تاني
+    try { selimIdbDel("selim_draft"); selimIdbDel(DRAFT_DEC_KEY); } catch (e) {}
+    draftOriginRef.current = null;
+    setDraftInfo(null);
   };
   const yearOpeningInvOf = y => {
     const first = sortedPeriods.find(p => p.year === y);
@@ -16819,7 +16866,7 @@ function MainApp({
       color: GOLD,
       fontWeight: 700
     }
-  }, "\u062C\u0627\u0631\u0650 \u062A\u0631\u0642\u064A\u0629 \u0628\u0646\u064A\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0644\u062A\u062D\u0645\u0651\u0644 \u0639\u062F\u062F \u0634\u0647\u0648\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u0648\u062F\u2026 \u0644\u0627 \u062A\u063A\u0644\u0642 \u0627\u0644\u0635\u0641\u062D\u0629."), step === "upload" && !readOnly && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SectionTitle, {
+  }, "\u062C\u0627\u0631\u0650 \u062A\u0631\u0642\u064A\u0629 \u0628\u0646\u064A\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0644\u062A\u062D\u0645\u0651\u0644 \u0639\u062F\u062F \u0634\u0647\u0648\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u0648\u062F\u2026 \u0644\u0627 \u062A\u063A\u0644\u0642 \u0627\u0644\u0635\u0641\u062D\u0629."), step === "upload" && !readOnly && /*#__PURE__*/React.createElement("div", null, draftBar(), /*#__PURE__*/React.createElement(SectionTitle, {
     icon: Upload,
     sub: "\u0627\u0631\u0641\u0639 \u0645\u064A\u0632\u0627\u0646 \u0634\u0647\u0631 \u0648\u0627\u062D\u062F\u060C \u0623\u0648 \u0639\u062F\u0629 \u0645\u0644\u0641\u0627\u062A \u062F\u0641\u0639\u0629 \u0648\u0627\u062D\u062F\u0629 (\u0643\u0644 \u0645\u0644\u0641 = \u0634\u0647\u0631) \u0648\u0633\u064A\u0648\u0632\u0651\u0639\u0647\u0627 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627"
   }, "\u0631\u0641\u0639 \u0641\u062A\u0631\u0629 \u062C\u062F\u064A\u062F\u0629"), batchBusy && /*#__PURE__*/React.createElement(Card, {
@@ -18192,6 +18239,12 @@ body.v12on #root > div > div.no-print > div:last-child{display:none !important}
 .v12nav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;padding:8px 3px;border-radius:18px;color:#5B6B84;font:600 10.5px/1.25 ${FONT};cursor:pointer;white-space:nowrap;overflow:hidden}
 .v12nav button.on{background:#EAF1FB;color:#1F5FBF;font-weight:800}
 .v12nav button:disabled{color:#B8C3D3;cursor:not-allowed}
+.selim-draftbar{margin:0 0 12px;padding:12px 14px;border-radius:16px;background:#EAF1FB;border:1px solid #D3E1F7;font-family:${FONT}}
+.selim-draftbar-t{font:800 12.5px/1.4 ${FONT};color:#0E2A52}
+.selim-draftbar-s{font:600 11.5px/1.6 ${FONT};color:#5B6B84;margin-top:2px}
+.selim-draftbar-b{display:flex;gap:8px;margin-top:10px}
+.selim-draftbar-b button{flex:1 1 0;padding:9px 12px;border-radius:12px;font:800 12px/1 ${FONT};cursor:pointer;border:1.5px solid #1F5FBF;background:#fff;color:#1F5FBF}
+.selim-draftbar-b button.prim{background:#0E2A52;border-color:#0E2A52;color:#fff}
 .v12json{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:12px 14px;border-radius:16px;border:1.5px dashed #C7D8F2;background:#fff;color:#0E2A52;font:700 12.5px ${FONT};cursor:pointer}
 .v12json:disabled{opacity:.65;cursor:wait}
 .v12wrap{max-width:760px;margin:0 auto;padding:14px 14px calc(var(--selim-navh, 96px) + 62px);font-family:${FONT}}
