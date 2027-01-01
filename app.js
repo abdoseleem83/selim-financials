@@ -2273,7 +2273,9 @@ function computeProfitDistribution({
       pct,
       profitShare: share,
       currentBal,
-      net: round2(share + currentBal),
+      /* 9.10: «الإجمالي» لكل شريك = رأس المال + نصيبه من الربح + جاري الشريك
+         (بطلب المستخدم — قبل كده كان نصيب الربح + الجاري بس) */
+      net: round2(e.capital + share + currentBal),
       zakat: round2(zakat)
     };
   });
@@ -2666,7 +2668,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.9";
+const APP_VERSION = "9.10";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -11317,15 +11319,18 @@ function PdDist({ dist, companyName, yearLabel, upToLabel, zakatNote, hasZakat }
     { label: "صافي ربح السنة القابل للتوزيع", value: pdNum(dist.netProfit), sub: "عن سنة " + yearLabel },
     { label: "رأس المال", value: pdNum(t.capital), sub: ps.length + " شريك" },
     { label: "نصيب الشركاء من الربح", value: pdNum(t.profitShare), sub: "التوزيع بنسبة رأس المال" },
-    { label: "إجمالي المستحق للشركاء", value: pdNum(t.net), sub: "نصيب الربح + جاري الشريك", tone: "alt" }
+    { label: "إجمالي المستحق للشركاء", value: pdNum(t.net), sub: "رأس المال + نصيبه من الربح + جاري الشريك", tone: "alt" }
   ];
   const noteLines = [
     hasZakat ? "زكاة السنة المالية من تقرير «حساب الزكاة»، وهي للعلم فقط ومش متخصومة من المستحق." : "لسه ماتحسبتش زكاة للشركة.",
-    "التوزيع بنسبة رأس المال، و«الإجمالي» = نصيبه من الربح + رصيد جاري الشريك (المسحوبات بالسالب)."
+    "التوزيع بنسبة رأس المال، و«الإجمالي» = رأس المال + نصيبه من الربح + رصيد جاري الشريك (المسحوبات بالسالب)."
   ];
   if (zakatNote) noteLines.push(zakatNote);
   if (dist.splits && dist.splits.length) noteLines.push("رأس مال " + [...new Set(dist.splits.map(x => x.from))].join("، ") + " مقسّم: " + dist.splits.map(x => x.name + " " + pdNum(x.capital)).join(" + ") + ".");
-  if (dist.unmatched && dist.unmatched.length) noteLines.push("جاري غير منسوب لشريك (" + dist.unmatched.join("، ") + ") اتوزّع بنسب رأس المال.");
+  /* 9.9: بعض المسارات بتبعت أسماء جاري غير المنسوبة ككائنات {name} — بناخد الاسم
+     دايمًا عشان ما يتطبعش [object Object] في الورقة */
+  const unmatchedNames = (dist.unmatched || []).map(u => typeof u === "string" ? u : (u && u.name ? String(u.name) : "")).filter(Boolean);
+  if (unmatchedNames.length) noteLines.push("جاري غير منسوب لشريك (" + unmatchedNames.join("، ") + ") اتوزّع بنسب رأس المال.");
   return H(PdDoc, {
     width: 1300,
     company: companyName,
@@ -11756,7 +11761,7 @@ function ProfitDistribution({
       color: "#64748B",
       lineHeight: 1.8
     }
-  }, hasZakat ? "زكاة السنة المالية من تقرير «حساب الزكاة»، وهي للعلم فقط ومش متخصومة من المستحق." : "لسه ماتحسبتش زكاة للشركة — ارفع ميزان الزكاة من تبويب الزكاة.", zakatNote ? ` ${zakatNote}` : "", "\u0627\u0644\u062A\u0648\u0632\u064A\u0639 \u0628\u0646\u0633\u0628\u0629 \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644. \xAB\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\xBB = \u0646\u0635\u064A\u0628\u0647 \u0645\u0646 \u0627\u0644\u0631\u0628\u062D + \u0631\u0635\u064A\u062F \u062C\u0627\u0631\u064A \u0627\u0644\u0634\u0631\u064A\u0643 (\u0627\u0644\u0645\u0633\u062D\u0648\u0628\u0627\u062A \u0628\u0627\u0644\u0633\u0627\u0644\u0628).", dist.splits.length > 0 && ` رأس مال ${[...new Set(dist.splits.map(x => x.from))].join("، ")} مقسّم: ${dist.splits.map(x => `${x.name} ${fmt(x.capital)}`).join(" + ")}.`, dist.unmatched && dist.unmatched.length > 0 && ` جاري غير منسوب لشريك (${dist.unmatched.join("، ")}) اتوزّع بنسب رأس المال.`), dist.warnings.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, hasZakat ? "زكاة السنة المالية من تقرير «حساب الزكاة»، وهي للعلم فقط ومش متخصومة من المستحق." : "لسه ماتحسبتش زكاة للشركة — ارفع ميزان الزكاة من تبويب الزكاة.", zakatNote ? ` ${zakatNote}` : "", "\u0627\u0644\u062A\u0648\u0632\u064A\u0639 \u0628\u0646\u0633\u0628\u0629 \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644. \xAB\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\xBB = \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 + \u0646\u0635\u064A\u0628\u0647 \u0645\u0646 \u0627\u0644\u0631\u0628\u062D + \u0631\u0635\u064A\u062F \u062C\u0627\u0631\u064A \u0627\u0644\u0634\u0631\u064A\u0643 (\u0627\u0644\u0645\u0633\u062D\u0648\u0628\u0627\u062A \u0628\u0627\u0644\u0633\u0627\u0644\u0628).", dist.splits.length > 0 && ` رأس مال ${[...new Set(dist.splits.map(x => x.from))].join("، ")} مقسّم: ${dist.splits.map(x => `${x.name} ${fmt(x.capital)}`).join(" + ")}.`, dist.unmatched && dist.unmatched.length > 0 && ` جاري غير منسوب لشريك (${dist.unmatched.map(u => typeof u === "string" ? u : (u && u.name ? String(u.name) : "")).filter(Boolean).join("، ")}) اتوزّع بنسب رأس المال.`), dist.warnings.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       margin: "0 14px 12px",
       padding: "8px 12px",
