@@ -2666,7 +2666,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.5";
+const APP_VERSION = "9.6";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -11357,6 +11357,67 @@ function FixedAssetsReport({
   }, "\u0646\u0633\u0628\u0629 \u0627\u0644\u0625\u0647\u0644\u0627\u0643 = \u0625\u0647\u0644\u0627\u0643 \u0627\u0644\u0641\u062A\u0631\u0629 (\u0645\u064F\u0633\u0646\u0648\u064E\u0646 \u0644\u0633\u0646\u0629 \u0643\u0627\u0645\u0644\u0629) \xF7 \u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0623\u0635\u0644 \u0622\u062E\u0631 \u0627\u0644\u0645\u062F\u0629\u060C \u062A\u0642\u0631\u064A\u0628\u064A\u0629 \u0648\u0628\u062A\u062A\u062D\u0633\u0628 \u0628\u0633 \u0644\u0648 \u0645\u062C\u0645\u0639 \u0627\u0644\u0625\u0647\u0644\u0627\u0643 \u0627\u0633\u0645\u0647 \u0645\u0637\u0627\u0628\u0642 \u0644\u0644\u0623\u0635\u0644. \u0627\u0644\u0625\u0636\u0627\u0641\u0627\u062A = \u062D\u0631\u0643\u0629 \u0627\u0644\u0645\u062F\u064A\u0646 \u062E\u0644\u0627\u0644 \u0627\u0644\u0633\u0646\u0629. \u0627\u0644\u0625\u0647\u0644\u0627\u0643\u0627\u062A \u0648\u0627\u0644\u0627\u0633\u062A\u0628\u0639\u0627\u062F\u0627\u062A = \u062D\u0631\u0643\u0629 \u0627\u0644\u062F\u0627\u0626\u0646 (\u0648\u0641\u064A \u0645\u062C\u0645\u0639 \u0627\u0644\u0625\u0647\u0644\u0627\u0643 = \u0625\u0647\u0644\u0627\u0643 \u0627\u0644\u0641\u062A\u0631\u0629). \u0644\u0648 \u0627\u0644\u0645\u064A\u0632\u0627\u0646 \u0628\u064A\u0639\u0631\u0636 \u062D\u0631\u0643\u0629 \u0627\u0644\u062D\u0633\u0627\u0628 \u0628\u0627\u0644\u0635\u0627\u0641\u064A\u060C \u0627\u0644\u0625\u0647\u0644\u0627\u0643 \u0628\u064A\u062A\u0631\u062C\u0639 \u0645\u0646 \u0645\u0635\u0631\u0648\u0641 \u0627\u0644\u0625\u0647\u0644\u0627\u0643 \u0648\u064A\u062A\u062D\u0633\u0628 \u0625\u0636\u0627\u0641\u0627\u062A \u0623\u0643\u0628\u0631 + \u0625\u0647\u0644\u0627\u0643 \u0623\u0643\u0628\u0631 \u0628\u0646\u0641\u0633 \u0627\u0644\u0642\u064A\u0645\u0629. \u0645\u062C\u0645\u0639 \u0627\u0644\u0625\u0647\u0644\u0627\u0643 \u0645\u0639\u0631\u0648\u0636 \u0628\u0627\u0644\u0645\u0648\u062C\u0628.", m.depExpense ? ` مصروف الإهلاك المسجّل في قائمة الدخل للسنة: ${fmt(m.depExpense)}.` : "", showDiff && " عمود «فروقات» = اللي مش مفسَّر بحركة الميزان (مثلاً شهر ناقص أو تسوية بدون حركة)، راجعه."))));
 }
 
+/* 9.5: نسخة الـ PDF من قائمة توزيع الأرباح — مستند مستقل بعرض ثابت بيتكبّر على الورقة،
+   فكل الأعمدة بتدخل كاملة ومفيش عمود بيتقطع من الجنب، والخط أكبر والملاحظة تتقري. */
+function PdDist({ dist, companyName, yearLabel, upToLabel, zakatNote, hasZakat }) {
+  const ps = (dist && dist.partners) || [];
+  const t = (dist && dist.totals) || {};
+  const wN = { width: 168 };
+  const kpis = [
+    { label: "صافي ربح السنة القابل للتوزيع", value: pdNum(dist.netProfit), sub: "عن سنة " + yearLabel },
+    { label: "رأس المال", value: pdNum(t.capital), sub: ps.length + " شريك" },
+    { label: "نصيب الشركاء من الربح", value: pdNum(t.profitShare), sub: "التوزيع بنسبة رأس المال" },
+    { label: "إجمالي المستحق للشركاء", value: pdNum(t.net), sub: "نصيب الربح + جاري الشريك", tone: "alt" }
+  ];
+  const noteLines = [
+    hasZakat ? "زكاة السنة المالية من تقرير «حساب الزكاة»، وهي للعلم فقط ومش متخصومة من المستحق." : "لسه ماتحسبتش زكاة للشركة.",
+    "التوزيع بنسبة رأس المال، و«الإجمالي» = نصيبه من الربح + رصيد جاري الشريك (المسحوبات بالسالب)."
+  ];
+  if (zakatNote) noteLines.push(zakatNote);
+  if (dist.splits && dist.splits.length) noteLines.push("رأس مال " + [...new Set(dist.splits.map(x => x.from))].join("، ") + " مقسّم: " + dist.splits.map(x => x.name + " " + pdNum(x.capital)).join(" + ") + ".");
+  if (dist.unmatched && dist.unmatched.length) noteLines.push("جاري غير منسوب لشريك (" + dist.unmatched.join("، ") + ") اتوزّع بنسب رأس المال.");
+  return H(PdDoc, {
+    width: 1300,
+    company: companyName,
+    title: "قائمة توزيع الأرباح",
+    subtitle: "عن سنة " + yearLabel + (upToLabel ? " — حتى نهاية " + upToLabel : ""),
+    kpis
+  },
+    H("table", { className: "pd-t pd-distx" },
+      H("thead", null, H("tr", null,
+        H("th", { style: { width: 36 } }, "م"),
+        H("th", { className: "lbl" }, "الشريك"),
+        H("th", { className: "n", style: wN }, "رأس المال"),
+        H("th", { className: "p", style: { width: 96 } }, "النسبة"),
+        H("th", { className: "n", style: wN }, "نصيبه من الربح"),
+        H("th", { className: "n", style: wN }, "جاري الشريك"),
+        H("th", { className: "n", style: wN }, "الإجمالي"),
+        H("th", { className: "n", style: wN }, "زكاة السنة المالية"))),
+      H("tbody", null,
+        ps.map((p, i) => H("tr", { className: "pd-it", key: i },
+          H("td", { className: "i" }, i + 1),
+          H("td", { className: "lbl", style: { fontWeight: 700 } }, p.name),
+          H("td", { className: "n" }, pdNum(p.capital)),
+          H("td", { className: "p" }, (p.pct * 100).toFixed(2) + "%"),
+          H("td", { className: "n", style: { fontWeight: 700 } }, pdNum(p.profitShare)),
+          H("td", { className: "n" }, pdNum(p.currentBal)),
+          H("td", { className: "n", style: { fontWeight: 700 } }, pdNum(p.net)),
+          H("td", { className: "n" }, pdNum(p.zakat)))),
+        H("tr", { className: "pd-grand" },
+          H("td", null, ""),
+          H("td", null, "الإجمالي"),
+          H("td", { className: "n" }, pdNum(t.capital)),
+          H("td", { className: "p" }, "100%"),
+          H("td", { className: "n" }, pdNum(t.profitShare)),
+          H("td", { className: "n" }, pdNum(t.currentBal)),
+          H("td", { className: "n" }, pdNum(t.net)),
+          H("td", { className: "n" }, pdNum(t.zakat))))),
+    H("div", { className: "pd-notes pd-distx" },
+      H("div", { className: "pd-notes-h" }, "ملاحظات"),
+      noteLines.map((ln, i) => H("div", { key: i, className: "pd-note-r" }, "• " + ln)),
+      (dist.warnings || []).map((w, i) => H("div", { key: i, className: "pd-note-r", style: { color: PD.brick, fontWeight: 600 } }, "⚠ " + w)))
+  );
+}
 /* قائمة توزيع الأرباح: ربح السنة موزّع على الشركاء بنسب رأس المال، مع تقسيم رأس مال شريك على أكتر من اسم. */
 function ProfitDistribution({
   dist,
@@ -11423,6 +11484,15 @@ function ProfitDistribution({
     fontSize: 13,
     background: "#fff"
   };
+  /* 9.5: الـ PDF بيرسم مستند مستقل (PdDist) بيتكبّر على الورقة — مش نسخة الشاشة */
+  if (readOnly) return H(PdDist, {
+    dist,
+    companyName,
+    yearLabel,
+    upToLabel,
+    zakatNote,
+    hasZakat
+  });
   return /*#__PURE__*/React.createElement("div", null, !readOnly && capitalRows.length > 0 && /*#__PURE__*/React.createElement(Card, {
     className: "no-print",
     style: {
@@ -19726,7 +19796,7 @@ function MainApp({
         })
       });
       if (which.includes("profit_dist")) items.push({
-        landscape: false,
+        landscape: true,
         title: `قائمة توزيع الأرباح ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(ProfitDistribution, {
           dist: profitDist.dist,
@@ -20627,6 +20697,17 @@ const PD_CSS = `
 .pd-dist-h{background:${PD.soft};color:${PD.ink};font-size:14.5px;font-weight:700;padding:7px 12px;border-bottom:1px solid ${PD.line}}
 .pd-t-dist thead th{font-size:13px;padding:6px 10px}
 .pd-t-dist .pd-it td{font-size:14px;padding:5px 10px}
+/* 9.5: قائمة توزيع الأرباح — خط أكبر وصفوف أطول تملأ الورقة الأفقية */
+.pd-distx thead th{font-size:16px;padding:11px 10px}
+.pd-distx .pd-it td{font-size:19.5px;padding:12px 10px}
+.pd-distx .pd-it td.i{font-size:15px;width:36px}
+.pd-distx .pd-it td.p{font-size:15.5px}
+.pd-distx .pd-grand td{font-size:20px;padding:13px 10px}
+.pd-distx .pd-grand td.n{font-size:21px}
+.pd-distx .pd-grand td.p{font-size:15.5px}
+.pd-distx .pd-notes{margin-top:14px;padding:12px 16px}
+.pd-distx .pd-notes-h{font-size:15.5px;margin-bottom:6px}
+.pd-distx .pd-note-r{font-size:14.5px;line-height:1.7}
 .pd-bs{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .pd-bs-h{background:${PD.soft};color:${PD.ink};font-size:15px;font-weight:700;padding:6px 10px;border-bottom:2px solid ${PD.ink};text-align:center}
 .pd-bs-t{width:100%;border-collapse:collapse}
