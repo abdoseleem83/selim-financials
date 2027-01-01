@@ -2666,7 +2666,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.4";
+const APP_VERSION = "9.5";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -20829,6 +20829,9 @@ function PdDash({ company, year, monthly, activeMonths, annual, notes }) {
     { label: "صافي الربح", value: pdNum(annual.netProfit), sub: (delta === null ? pdPct(annual.netProfit, annual.netSales) : "آخر شهر " + (delta >= 0 ? "+" : "") + (delta * 100).toFixed(1) + "%"), tone: "alt" }
   ];
   const rows = (monthly || []).filter(m => !m.empty);
+  /* 9.5: عمود المشتريات (بند المشتريات من الميزان الشهري). لو الشهر مالوش
+     قيمة بيطلع شرطة — مش صفر مضلل */
+  const num = v => (v === null || v === undefined || v === "" || isNaN(Number(v))) ? "—" : pdNum(v);
   return H(PdDoc, { width: 1160, company: company.name, title: "لوحة القيادة — الأداء السنوي", subtitle: "سنة " + year + " — " + rows.length + " شهر مرفوع", kpis },
     H("table", { className: "pd-t" },
       H("thead", null, H("tr", null,
@@ -20838,24 +20841,27 @@ function PdDash({ company, year, monthly, activeMonths, annual, notes }) {
         H("th", { className: "p" }, "هامش الربح"),
         H("th", { className: "n" }, "المصروفات"),
         H("th", { className: "n" }, "صافي الربح"),
-        H("th", { className: "p" }, "هامش صافي الربح"))),
+        H("th", { className: "p" }, "هامش صافي الربح"),
+        H("th", { className: "n" }, "المشتريات"))),
       H("tbody", null,
         rows.map((m, i) => H("tr", { className: "pd-it", key: i },
           H("td", { className: "lbl", style: { fontWeight: 700 } }, m.name),
-          H("td", { className: "n" }, pdNum(m.netSales)),
-          H("td", { className: "n" }, pdNum(m.grossProfit)),
+          H("td", { className: "n" }, num(m.netSales)),
+          H("td", { className: "n" }, num(m.grossProfit)),
           H("td", { className: "p" }, pdPct(m.grossProfit, m.netSales)),
-          H("td", { className: "n" }, pdNum(m.opex)),
-          H("td", { className: "n" }, pdNum(m.netProfit)),
-          H("td", { className: "p" }, pdPct(m.netProfit, m.netSales)))),
+          H("td", { className: "n" }, num(m.opex)),
+          H("td", { className: "n" }, num(m.netProfit)),
+          H("td", { className: "p" }, pdPct(m.netProfit, m.netSales)),
+          H("td", { className: "n" }, num(m.purchases)))),
         H("tr", { className: "pd-grand" },
           H("td", null, "الإجمالي"),
-          H("td", { className: "n" }, pdNum(annual.netSales)),
-          H("td", { className: "n" }, pdNum(annual.grossProfit)),
+          H("td", { className: "n" }, num(annual.netSales)),
+          H("td", { className: "n" }, num(annual.grossProfit)),
           H("td", { className: "p" }, pdPct(annual.grossProfit, annual.netSales)),
-          H("td", { className: "n" }, pdNum(annual.opex)),
-          H("td", { className: "n" }, pdNum(annual.netProfit)),
-          H("td", { className: "p" }, pdPct(annual.netProfit, annual.netSales))))),
+          H("td", { className: "n" }, num(annual.opex)),
+          H("td", { className: "n" }, num(annual.netProfit)),
+          H("td", { className: "p" }, pdPct(annual.netProfit, annual.netSales)),
+          H("td", { className: "n" }, num(annual.purchases))))),
     (notes || []).length ? H("div", { className: "pd-notes" },
       H("div", { className: "pd-notes-h" }, "ملاحظات على الأداء"),
       notes.map((n, i) => H("div", { className: "pd-note-r", key: i }, "• " + (n.text || n)))) : null
