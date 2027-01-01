@@ -153,7 +153,7 @@ function profitClosedInPartners(periodRows, equityAccountRows, ytdProfit, hasOpe
   open = r2(open);
   const move = r2(end - open);
   const profit = Number(ytdProfit) || 0;
-  const tol = Math.max(1000, Math.abs(profit) * 0.01);
+  const tol = Math.min(Math.max(1000, Math.abs(profit) * 0.01), Math.abs(profit) / 2);
   const closed = Math.abs(profit) > 0 && Math.abs(move - profit) <= tol;
   return { closed, end, open, move, tol };
 }
@@ -232,6 +232,32 @@ function parseSignedNum(raw) {
   const v = numericFromCell(s);
   return isNaN(v) ? 0 : v;
 }
+/* 8.30: حساب مخزون = بنفس منطق الميزانية: التصنيف اليدوي، ثم الأب في الشجرة، ثم اسم الحساب */
+function isInventoryRow(r) {
+  if (r.category !== "asset_current" && r.category !== "asset_noncurrent") return false;
+  if (r.subtype || arMatch(/متاجرة|تحويل|أول المدة/, r.name)) return false;
+  if (r.bsGroup) return r.bsGroup === "inventory";
+  for (const a of r.chain || []) {
+    const n = a.name || "";
+    if (arMatch(/مدينين|مدينون|ارصدة مدينة|أرصدة مدينة/, n) || arMatch(/^\s*(ال)?(صندوق|صناديق|خزينة|خزائن|خزنة|نقدية|نقديه|بنوك|بنك)\s*$/, n)) return false;
+    if (arMatch(/^\s*(ال)?(مخزون|مخازن|بضاعة|بضائع)(\s|$)/, n)) return true;
+  }
+  return arMatch(/مخزون|بضاعة|بضائع/, r.name);
+}
+
+/* 8.30: استهلاك المرافق (كهرباء/مياه…) مصروف تشغيل مش إهلاك أصول */
+function isDepreciationName(n) {
+  return arMatch(/إهلاك|استهلاك/, n || "") && !arMatch(/استهلاك\s*(ال)?(كهربا|مياه|ماء|غاز|وقود|سولار|بنزين|تليفون|انترنت|إنترنت)/, n || "");
+}
+
+/* 8.30: ترتيب ملفات الرفع المجمع: السنة ثم اسم الشهر لو موجودين في اسم الملف */
+function fileMonthKey(name) {
+  const t = normAr(normalizeDigits(name));
+  const m = ["يناير", "فبراير", "مارس", "ابريل", "مايو", "يونيو", "يوليو", "اغسطس", "سبتمبر", "اكتوبر", "نوفمبر", "ديسمبر"].findIndex(x => t.includes(normAr(x)));
+  const y = /20\d\d/.exec(t);
+  return m < 0 ? 0 : (y ? Number(y[0]) : 0) * 100 + m + 1;
+}
+
 function computeFigures(rows, openingInventory, forcedCogsMethod) {
   // للمركز المالي: نستخدم رصيد نهاية المدة (debit/credit) حسب طبيعة التصنيف
   const val = r => DEBIT_NATURE.has(r.category) ? r.debit - r.credit : r.credit - r.debit;
@@ -254,7 +280,7 @@ function computeFigures(rows, openingInventory, forcedCogsMethod) {
 
   // المخزون: من حساب المخزون بالميزانية فقط — أول المدة = رصيد بداية، آخر المدة = رصيد نهاية
   // نستبعد حسابات المخزون تحت المتاجرة والتحويلات (قيود تسوية)
-  const invRows = rows.filter(r => arMatch(/مخزون|بضاعة|بضائع/, r.name) && !arMatch(/متاجرة|تحويل|أول المدة/, r.name) && (r.category === "asset_current" || r.category === "asset_noncurrent"));
+  const invRows = rows.filter(isInventoryRow);
   // نفس مبدأ إصلاح النقدية: حساب مخزون برصيد دائن (غير طبيعي) لازم يتخصم من الإجمالي، مش يتجمع عليه
   const closingInventory = invRows.reduce((s, r) => s + (r.debit - r.credit), 0);
   const openingInvFromAccounts = invRows.reduce((s, r) => s + (r.opening || 0), 0);
@@ -264,7 +290,7 @@ function computeFigures(rows, openingInventory, forcedCogsMethod) {
   // وبعضها بتحسبها بالمعادلة (مخزون أول + مشتريات − مخزون آخر). ندعم الطريقتين:
   // لو فيه حسابات تكلفة بضاعة مباعة برصيد فعلي، نستخدمها كما هي؛ وإلا نستخدم المعادلة.
   const isCogsName = n => arMatch(/تكلفة\s*(ال)?بضاع|تكلفة\s*المبيعات/, n);
-  const directCogsRows = rows.filter(r => r.category === "cogs" || isCogsName(r.name) && r.category !== "revenue" && r.category !== "sales_returns" && r.category !== "sales_discounts");
+  const directCogsRows = rows.filter(r => r.category === "cogs" || isCogsName(r.name) && r.category !== "revenue" && r.category !== "sales_returns" && r.category !== "sales_discounts" && !/^(asset|liability|equity)/.test(r.category));
   const directCogs = directCogsRows.reduce((s, r) => {
     const nd = r.netDebit || 0,
       nc = r.netCredit || 0;
@@ -280,12 +306,12 @@ function computeFigures(rows, openingInventory, forcedCogsMethod) {
   const grossMargin = netSales ? grossProfit / netSales : 0;
 
   // المصروفات: تُجمَّع حسابات الإهلاك كلها في سطر واحد بدل تفريطها
-  const opexRaw = byCat("opex").map(r => ({
+  const opexRaw = byCat("opex").filter(r => !(useDirectCogs && directCogsRows.includes(r))).map(r => ({
     code: r.code,
     name: r.name,
     amount: mov(r)
   })).filter(r => Math.abs(r.amount) > 0.004);
-  const isDep = n => arMatch(/إهلاك|استهلاك/, n);
+  const isDep = isDepreciationName;
   const depTotal = opexRaw.filter(r => isDep(r.name)).reduce((s, r) => s + r.amount, 0);
   const opexRows = opexRaw.filter(r => !isDep(r.name));
   if (Math.abs(depTotal) > 0.004) opexRows.push({
@@ -906,7 +932,6 @@ function round2(n) {
  * مجمع الإهلاك بيتعرض موجب (رصيد دائن): «إهلاك الفترة» = حركة الدائن.
  * أي فرق بين (أول + حركة) والآخر بيتعرض في عمود «فروقات» بدل ما يتخفي. */
 const ACC_DEP_RE = /مجمع\s*(ال)?(إهلاك|اهلاك|استهلاك|إستهلاك)|(إهلاك|اهلاك|استهلاك)\s*مجمع/;
-const DEP_EXP_RE = /إهلاك|اهلاك|استهلاك|إستهلاك/;
 function isAccDepName(name) {
   return arMatch(ACC_DEP_RE, name || "");
 }
@@ -920,7 +945,7 @@ function fixedAssetsMovement(periods) {
     const hasOpening = rows.some(r => (r.opening || 0) !== 0);
     const hasMov = rows.some(r => (r.netDebit || 0) !== 0 || (r.netCredit || 0) !== 0);
     rows.forEach(r => {
-      if (r.category === "opex" && DEP_EXP_RE.test(r.name || "") && !isAccDepName(r.name)) {
+      if (r.category === "opex" && isDepreciationName(r.name) && !isAccDepName(r.name)) {
         const v = (r.netDebit || 0) - (r.netCredit || 0);
         depExpense += v;
         const ek = acctKey(r);
@@ -1396,7 +1421,7 @@ function leavesToRows(parsed, classMap, savedMap) {
     let cat = category;
     if (!manuallyClassified) {
       // حسابات لا تدخل القوائم: التحويلات بين المخازن، والتغيير في المخزون (قيود تسوية)
-      if (/تحويلات داخلة|تحويلات خارجة|تحويل بين المخازن|التحويلات بين المخازن/.test(path)) cat = "ignore";else if (/التغيير في المخزون|المخزون الحالي \(متاجرة\)|مخزون اول المدة/.test(path)) cat = "ignore";
+      if (arMatch(/تحويلات داخلة|تحويلات خارجة|تحويل بين المخازن|التحويلات بين المخازن/, path)) cat = "ignore";else if (arMatch(/التغيير في المخزون|المخزون الحالي \(متاجرة\)|مخزون اول المدة/, path)) cat = "ignore";
       // بنود قائمة الدخل التفصيلية لازم تتفصل عن بعضها
       else if (/مردود|مرتجع/.test(path) && /مبيعات|مبيع/.test(path)) cat = "sales_returns";else if (/خصم.*مسموح|خصم مسموح|خصومات مسموح/.test(path)) cat = "sales_discounts";else if (/مردود|مرتجع/.test(path) && /مشتريات|مشتري/.test(path)) cat = "purchase_returns";else if (/المبيعات|مبيعات/.test(path) && !/مردود|مرتجع|تكلفة|مقابل/.test(path) && (category === "revenue" || /ايرادات متاجرة|إيرادات متاجرة/.test(path))) cat = "revenue";else if (/مشتريات|بضاعة مشتراة/.test(path) && !/مردود|مرتجع/.test(path)) cat = "purchases";else if (/خصم مكتسب/.test(path)) cat = "other_income";
     }
@@ -1684,7 +1709,7 @@ function buildFlatParsed(rawRows, mapping) {
     code
   }) => {
     if (isParentCode(code)) return;
-    const num = idx => idx >= 0 ? parseFloat(row[idx]) || 0 : 0;
+    const num = idx => idx >= 0 ? numericFromCell(row[idx]) || 0 : 0;
     const movDebit = num(mapping.debit);
     const movCredit = num(mapping.credit);
     const openDebit = num(mapping.openingDebit);
@@ -1945,7 +1970,7 @@ function buildZakatItems(f, rows, mkId) {
   // قبل كده التفاصيل كانت من balanceGroups.inventory اللي بيطابق «مخزن» كمان،
   // فحساب زي «ايجار مقدم مخزن البرج» كان بيدخل في تفاصيل المخزون (وهو مش مخزون)
   // ويظهر في بند «المدينون الآخرون» في نفس الوقت — تفاصيل ما بتجمعش على الإجمالي.
-  const invSrc = srcOf((rows || []).filter(r => (r.category === "asset_current" || r.category === "asset_noncurrent") && arMatch(/مخزون|بضاعة|بضائع/, r.name) && !arMatch(/متاجرة|تحويل|أول المدة/, r.name)).map(r => ({
+  const invSrc = srcOf((rows || []).filter(isInventoryRow).map(r => ({
     name: r.name,
     code: r.code,
     amount: (r.debit || 0) - (r.credit || 0)
@@ -2641,7 +2666,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1E7A55";
-const APP_VERSION = "8.29";
+const APP_VERSION = "8.33";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -3337,7 +3362,7 @@ function CompanyList({
         background: "none",
         border: "none",
         cursor: "pointer",
-        color: "#c95a52",
+        color: "#C95A52",
         padding: 2
       }
     }, /*#__PURE__*/React.createElement(Trash2, {
@@ -3635,7 +3660,7 @@ function TreeConfirm({
     style: {
       padding: "8px 14px",
       borderRadius: 8,
-      background: Math.abs(diff) < 1 ? "#eaf3ec" : "#faeceb",
+      background: Math.abs(diff) < 1 ? "#EAF3EC" : "#FAECEB",
       color: Math.abs(diff) < 1 ? GREEN_INK : RED_INK,
       fontSize: 13,
       fontWeight: 600
@@ -3730,7 +3755,7 @@ function TreeColumnMap({
     style: {
       width: "100%",
       textAlign: "right",
-      background: hasMove ? CREAM : "#faeceb",
+      background: hasMove ? CREAM : "#FAECEB",
       border: "none",
       padding: "10px 14px",
       cursor: "pointer",
@@ -3773,7 +3798,7 @@ function TreeColumnMap({
     }
   }, fd.label, fd.opt && /*#__PURE__*/React.createElement("span", {
     style: {
-      color: "#94a3b8",
+      color: "#94A3B8",
       fontSize: 10.5
     }
   }, " (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)")), /*#__PURE__*/React.createElement(Select, {
@@ -3876,7 +3901,7 @@ function MappingConfirm({
     }
   }, f.label, f.opt && /*#__PURE__*/React.createElement("span", {
     style: {
-      color: "#a89f8a",
+      color: "#A89F8A",
       fontSize: 10.5
     }
   }, " (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)")), /*#__PURE__*/React.createElement(Select, {
@@ -4192,7 +4217,7 @@ function ClassifyTable({
       gap: 8,
       padding: "8px 14px",
       borderRadius: 8,
-      background: Math.abs(diff) < 0.5 ? "#eaf3ec" : "#faeceb",
+      background: Math.abs(diff) < 0.5 ? "#EAF3EC" : "#FAECEB",
       color: Math.abs(diff) < 0.5 ? GREEN_INK : RED_INK,
       fontSize: 13,
       fontWeight: 600
@@ -5315,9 +5340,9 @@ function balanceSheetSpec(f, companyName, periodLabel) {
   if (f.priorYearsRetained) R(retainedRows.length + 1, "أرباح محتجزة (مُرحّلة تلقائيًا من إقفال سنوات سابقة)", f.priorYearsRetained);
   if (!retainedRows.length && !f.priorYearsRetained) R(1, "أرباح محتجزة من سنوات سابقة", 0);
   TOT("إجمالي الأرباح المحتجزة", sumA(retainedRows) + (f.priorYearsRetained || 0));
-  R("", "رابعاً: أرباح الفترة الجارية", f.netProfit);
+  R("", "رابعاً: أرباح الفترة الجارية" + (f.profitClosed ? " (مُقفّلة على جاري الشركاء)" : ""), f.profitClosed ? 0 : f.netProfit);
   const capTotal = sumA(capitalRows);
-  if (capTotal > 0) capitalRows.forEach((p, i) => R(i + 1, `— ${p.name} (${(p.amount / capTotal * 100).toFixed(2)}%)`, f.netProfit * (p.amount / capTotal)));
+  if (capTotal > 0 && !f.profitClosed) capitalRows.forEach((p, i) => R(i + 1, `— ${p.name} (${(p.amount / capTotal * 100).toFixed(2)}%)`, f.netProfit * (p.amount / capTotal)));
   if (Math.abs(settle) >= 0.01) R("", "تسوية أرصدة افتتاحية مُرحّلة من النظام", settle);
   TOT("إجمالي حقوق الملكية", f.totalEquity + settle);
   TOT("إجمالي الخصوم وحقوق الملكية", f.totalLiab + f.totalEquity + settle, true);
@@ -9589,7 +9614,7 @@ function DetailedIncomeStatement({
     style: {
       padding: 12,
       marginBottom: 10,
-      background: "#faeceb",
+      background: "#FAECEB",
       borderColor: RED_INK
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -9606,7 +9631,7 @@ function DetailedIncomeStatement({
     style: {
       padding: 12,
       marginBottom: 10,
-      background: "#fdf4e3",
+      background: "#FDF4E3",
       borderColor: GOLD
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -9614,7 +9639,7 @@ function DetailedIncomeStatement({
       display: "flex",
       gap: 8,
       fontSize: 12.5,
-      color: "#6b5a2e",
+      color: "#6B5A2E",
       lineHeight: 1.8
     }
   }, /*#__PURE__*/React.createElement(AlertTriangle, {
@@ -10193,7 +10218,7 @@ function BalanceSheet({
     const THEME_L = {
       main: "#B4472C",
       head: "#DCCEB8",
-      sec: "#D3DFF2",
+      sec: "#EEF3FC",
       group: "#E9EFF9",
       sub: "#EEF3FC",
       total: "#E8DED0",
@@ -10543,7 +10568,7 @@ function BalanceSheet({
       marginTop: 12,
       padding: "12px 14px",
       borderRadius: 8,
-      background: "#faeceb",
+      background: "#FAECEB",
       color: RED_INK,
       fontSize: 12.5,
       fontWeight: 600,
@@ -10564,7 +10589,7 @@ function BalanceSheet({
           textAlign: "center",
           padding: "10px 0",
           borderRadius: 8,
-          background: "#eaf3ec",
+          background: "#EAF3EC",
           color: GREEN_INK,
           fontSize: 13,
           fontWeight: 700
@@ -10576,7 +10601,7 @@ function BalanceSheet({
         marginTop: 18,
         padding: "12px 14px",
         borderRadius: 8,
-        background: "#faeceb",
+        background: "#FAECEB",
         color: RED_INK,
         fontSize: 12.5,
         fontWeight: 600,
@@ -11271,7 +11296,7 @@ function FixedAssetsReport({
     style: {
       margin: "10px 14px 0",
       padding: "8px 12px",
-      background: "#faeceb",
+      background: "#FAECEB",
       color: RED_INK,
       borderRadius: 8,
       fontSize: 11.5,
@@ -11673,7 +11698,7 @@ function ProfitDistribution({
     style: {
       margin: "0 14px 12px",
       padding: "8px 12px",
-      background: "#faeceb",
+      background: "#FAECEB",
       color: RED_INK,
       borderRadius: 8,
       fontSize: 11.5,
@@ -11697,7 +11722,7 @@ function TopDebtorsReport({
     totalDebtAll,
     totals
   } = useMemo(() => topDebtorsReport(periods, year, topN), [periods, year, topN]);
-  const pctColor = p => p >= 0.2 ? RED_INK : p >= 0.1 ? "#b7791f" : "inherit";
+  const pctColor = p => p >= 0.2 ? RED_INK : p >= 0.1 ? "#B7791F" : "inherit";
   return /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 900
@@ -12727,7 +12752,7 @@ function CustomersSuppliersReport({
   }, /*#__PURE__*/React.createElement("tbody", null, sec.data.rows.map((r, i) => /*#__PURE__*/React.createElement("tr", {
     key: i,
     style: {
-      borderBottom: "1px solid #eee7d8",
+      borderBottom: "1px solid #FAFCFE",
       background: i % 2 ? "#FAFCFE" : "#fff"
     }
   }, /*#__PURE__*/React.createElement("td", {
@@ -13038,7 +13063,7 @@ function ExpenseVsSalesReport({
       direction: "ltr",
       fontSize: 10.5,
       fontWeight: 700,
-      color: r.pctOfSales >= 0.08 ? RED_INK : r.pctOfSales >= 0.04 ? "#b7791f" : "inherit"
+      color: r.pctOfSales >= 0.08 ? RED_INK : r.pctOfSales >= 0.04 ? "#B7791F" : "inherit"
     }
   }, (r.pctOfSales * 100).toFixed(1), "%"), /*#__PURE__*/React.createElement("td", {
     style: {
@@ -13060,7 +13085,7 @@ function ExpenseVsSalesReport({
     style: {
       padding: "6px 5px",
       fontSize: 9,
-      color: r.flagged ? "#8a2e24" : "#2F3E4F",
+      color: r.flagged ? "#8A2E24" : "#2F3E4F",
       lineHeight: 1.45,
       wordBreak: "break-word"
     }
@@ -13583,15 +13608,15 @@ function ZakatStatement({
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      color: "#a09884",
+      color: "#A09884",
       fontSize: 11,
       marginInlineEnd: 6
     }
   }, idx), label, note && /*#__PURE__*/React.createElement("span", {
     style: {
       display: "inline-block",
-      background: "#eef1f5",
-      color: "#5c6675",
+      background: "#EEF1F5",
+      color: "#5C6675",
       borderRadius: 5,
       padding: "1px 7px",
       fontSize: 9.5,
@@ -13619,14 +13644,14 @@ function ZakatStatement({
     amount
   }) => /*#__PURE__*/React.createElement("tr", {
     style: {
-      borderBottom: "1px solid #f0eee7",
+      borderBottom: "1px solid #FAFCFE",
       background: "#FAFCFE"
     }
   }, /*#__PURE__*/React.createElement("td", {
     style: {
       padding: "6px 10px 6px 26px",
       fontSize: 12.5,
-      color: "#5f6b7a"
+      color: "#5F6B7A"
     }
   }, "\u2014 ", label), /*#__PURE__*/React.createElement("td", {
     style: {
@@ -13634,7 +13659,7 @@ function ZakatStatement({
       textAlign: "left",
       direction: "ltr",
       fontSize: 12.5,
-      color: "#5f6b7a",
+      color: "#5F6B7A",
       whiteSpace: "nowrap",
       fontWeight: 600
     }
@@ -13646,7 +13671,7 @@ function ZakatStatement({
     red
   }) => /*#__PURE__*/React.createElement("tr", {
     style: {
-      background: dark ? INK : "#eef1f5",
+      background: dark ? INK : "#EEF1F5",
       borderTop: `2px solid ${INK}`,
       borderBottom: `1px solid ${INK}`
     }
@@ -13741,14 +13766,14 @@ function ZakatStatement({
   }, [["بداية الحول", data.hawlStart || "—"], ["نهاية الحول", data.hawlEnd || "—"], ["مدة الحول", `${days} يوم`], ["نسبة الزكاة", `${rate}%`]].map((x, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
     style: {
-      background: "#f7f5ef",
+      background: "#F7F5EF",
       padding: "9px 8px",
       textAlign: "center"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 10,
-      color: "#7b7364",
+      color: "#7B7364",
       marginBottom: 3
     }
   }, x[0]), /*#__PURE__*/React.createElement("div", {
@@ -13763,7 +13788,7 @@ function ZakatStatement({
       margin: "14px 14px 0",
       border: `1.5px solid ${GOLD}`,
       borderRadius: 10,
-      background: "#fdf8ee",
+      background: "#FDF8EE",
       padding: "11px 14px",
       display: "flex",
       justifyContent: "space-between",
@@ -13806,14 +13831,14 @@ function ZakatStatement({
     }
   }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
     style: {
-      background: "#f2f4f7"
+      background: "#F2F4F7"
     }
   }, /*#__PURE__*/React.createElement("th", {
     style: {
       padding: "8px 10px",
       textAlign: "right",
       fontSize: 11.5,
-      color: "#5c6675",
+      color: "#5C6675",
       borderBottom: `1.5px solid ${RULE}`
     }
   }, "\u0627\u0644\u0628\u064A\u0627\u0646"), /*#__PURE__*/React.createElement("th", {
@@ -13821,7 +13846,7 @@ function ZakatStatement({
       padding: "8px 10px",
       textAlign: "left",
       fontSize: 11.5,
-      color: "#5c6675",
+      color: "#5C6675",
       borderBottom: `1.5px solid ${RULE}`,
       width: 130
     }
@@ -13830,7 +13855,7 @@ function ZakatStatement({
       padding: "8px 10px",
       textAlign: "left",
       fontSize: 11.5,
-      color: "#5c6675",
+      color: "#5C6675",
       borderBottom: `1.5px solid ${RULE}`,
       width: 140
     }
@@ -13925,7 +13950,7 @@ function ZakatStatement({
       padding: "3px 11px",
       fontSize: 11.5,
       fontWeight: 700,
-      background: baseMeetsNisab ? "#e6f0e9" : "#f9e9e8",
+      background: baseMeetsNisab ? "#E6F0E9" : "#F9E9E8",
       color: baseMeetsNisab ? GREEN_INK : RED_INK
     }
   }, nisab <= 0 ? "بانتظار سعر الذهب" : baseMeetsNisab ? "✔ نعم" : "✕ لا"))), /*#__PURE__*/React.createElement(Head, {
@@ -13934,28 +13959,28 @@ function ZakatStatement({
     note: data.nisabMode === "total" ? "النصاب يُقاس على وعاء الشركة كله (باتفاق الشركاء)" : "النصاب يُقاس على صافي نصيب كل شريك (دار الإفتاء)"
   }), /*#__PURE__*/React.createElement("tr", {
     style: {
-      background: "#f7f5ef"
+      background: "#F7F5EF"
     }
   }, /*#__PURE__*/React.createElement("th", {
     style: {
       padding: "7px 10px",
       textAlign: "right",
       fontSize: 11,
-      color: "#5c6675"
+      color: "#5C6675"
     }
   }, "\u0627\u0644\u0634\u0631\u064A\u0643"), /*#__PURE__*/React.createElement("th", {
     style: {
       padding: "7px 10px",
       textAlign: "left",
       fontSize: 11,
-      color: "#5c6675"
+      color: "#5C6675"
     }
   }, "\u062D\u0635\u062A\u0647 \u0645\u0646 \u0627\u0644\u0648\u0639\u0627\u0621"), /*#__PURE__*/React.createElement("th", {
     style: {
       padding: "7px 10px",
       textAlign: "left",
       fontSize: 11,
-      color: "#5c6675"
+      color: "#5C6675"
     }
   }, "\u0627\u0644\u0632\u0643\u0627\u0629 \u0627\u0644\u0645\u0633\u062A\u062D\u0642\u0629")), partners.map((p, i) => /*#__PURE__*/React.createElement("tr", {
     key: i,
@@ -14033,7 +14058,7 @@ function ZakatStatement({
       display: "flex",
       justifyContent: "space-between",
       fontSize: 9.5,
-      color: "#9a927f",
+      color: "#9A927F",
       flexWrap: "wrap",
       gap: 6
     }
@@ -14393,7 +14418,7 @@ function ZakatModule({
     },
     title: "\u0627\u062E\u062A\u0631 \u0627\u0644\u062D\u0633\u0627\u0628 \u0645\u0646 \u0627\u0644\u0645\u064A\u0632\u0627\u0646",
     style: {
-      background: "#fdf6e9",
+      background: "#FDF6E9",
       border: `1px solid ${GOLD}`,
       borderRadius: 7,
       cursor: "pointer",
@@ -14443,8 +14468,8 @@ function ZakatModule({
     style: {
       marginTop: 5,
       fontSize: 11.5,
-      color: "#7a5a12",
-      background: "#fdf6e9",
+      color: "#5C6675",
+      background: "#FDF6E9",
       borderRadius: 7,
       padding: "6px 9px",
       lineHeight: 1.8
@@ -14644,7 +14669,7 @@ function ZakatModule({
         maxHeight: 150,
         minHeight: srcs.length ? 60 : undefined,
         overflowY: "auto",
-        background: "#f7faf6",
+        background: "#F7FAF6",
         flexShrink: 0
       }
     }, srcs.length === 0 && /*#__PURE__*/React.createElement("div", {
@@ -14701,7 +14726,7 @@ function ZakatModule({
         fontWeight: 700,
         fontSize: 12.5,
         color: INK,
-        background: "#eef2e9"
+        background: "#EEF2E9"
       }
     }, /*#__PURE__*/React.createElement("span", null, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A"), /*#__PURE__*/React.createElement("span", {
       style: {
@@ -14726,7 +14751,7 @@ function ZakatModule({
       style: {
         display: "flex",
         gap: 4,
-        background: "#f2f4f7",
+        background: "#F2F4F7",
         borderRadius: 7,
         padding: 2
       }
@@ -14772,7 +14797,7 @@ function ZakatModule({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 8,
-        background: "#eef1f5",
+        background: "#EEF1F5",
         padding: "8px 10px"
       }
     }, /*#__PURE__*/React.createElement("div", {
@@ -14825,7 +14850,7 @@ function ZakatModule({
     }, /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 11.5,
-        color: "#5f6b7a",
+        color: "#5F6B7A",
         flex: 1,
         minWidth: 0
       }
@@ -14856,7 +14881,7 @@ function ZakatModule({
         border: `1px solid ${GOLD}`,
         borderRadius: 8,
         marginBottom: 10,
-        background: "#fdf6e9",
+        background: "#FDF6E9",
         flexShrink: 0
       }
     }, /*#__PURE__*/React.createElement("div", {
@@ -14903,7 +14928,7 @@ function ZakatModule({
         width: "100%",
         background: "transparent",
         border: "none",
-        borderBottom: i < suggestedAccounts.length - 1 ? `1px solid #efe4c8` : "none",
+        borderBottom: i < suggestedAccounts.length - 1 ? `1px solid #EFE4C8` : "none",
         padding: "8px 10px",
         cursor: "pointer",
         fontFamily: "inherit",
@@ -15152,7 +15177,7 @@ function ZakatModule({
     style: {
       padding: 12,
       marginBottom: 10,
-      background: "#fdf4e3",
+      background: "#FDF4E3",
       borderColor: GOLD
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -15160,7 +15185,7 @@ function ZakatModule({
       display: "flex",
       gap: 8,
       fontSize: 12.5,
-      color: "#6b5a2e",
+      color: "#6B5A2E",
       lineHeight: 1.8
     }
   }, /*#__PURE__*/React.createElement(AlertTriangle, {
@@ -15481,7 +15506,7 @@ function ZakatModule({
     },
     style: {
       marginTop: 6,
-      background: "#fdf6e9",
+      background: "#FDF6E9",
       border: `1px solid ${GOLD}`,
       borderRadius: 7,
       color: GOLD,
@@ -15576,8 +15601,8 @@ function ZakatModule({
     minute: "2-digit"
   }) : "", "): \u0627\u0644\u0623\u0648\u0646\u0635\u0629 ", fmt(data.goldPriceInfo.usdOz), "$ \xF7 31.1035 \xD7 ", data.goldPriceInfo.karat, "/24 \xD7 \u0627\u0644\u062F\u0648\u0644\u0627\u0631 ", fmt(data.goldPriceInfo.egp), " \u062C. \u0627\u0644\u0645\u0635\u062F\u0631: gold-api.com \u0648 open.er-api.com (\u0633\u0639\u0631 \u0627\u0644\u0633\u0648\u0642 \u0627\u0644\u0639\u0627\u0644\u0645\u064A\u060C \u0628\u062F\u0648\u0646 \u0645\u0635\u0646\u0639\u064A\u0629). \u062A\u0642\u062F\u0631 \u062A\u0639\u062F\u0651\u0644 \u0627\u0644\u0631\u0642\u0645 \u0628\u0625\u064A\u062F\u0643.", data.hawlEnd && data.goldPriceDate && data.goldPriceDate !== data.hawlEnd && /*#__PURE__*/React.createElement("div", {
     style: {
-      color: "#7a5a12",
-      background: "#fdf6e9",
+      color: "#5C6675",
+      background: "#FDF6E9",
       borderRadius: 7,
       padding: "6px 9px",
       marginTop: 6
@@ -15587,7 +15612,7 @@ function ZakatModule({
       marginTop: 12,
       padding: 12,
       borderRadius: 8,
-      background: goldPrice > 0 ? "#eef2e9" : "#fdf6e9",
+      background: goldPrice > 0 ? "#EEF2E9" : "#FDF6E9",
       border: `1px solid ${goldPrice > 0 ? GREEN_INK : GOLD}`
     }
   }, goldPrice > 0 ? /*#__PURE__*/React.createElement("div", {
@@ -15924,7 +15949,7 @@ function cmpBalanceLines(fa, fb, details) {
   item("رأس المال", sumR(ea.capital), sumR(eb.capital), { mover: true, groupTotal: true });
   if (details) cmpUnionRows(ea.capital, eb.capital).forEach(r => item(r.name, r.a, r.b, { indent: true, small: true }));
   item("أرباح محتجزة سنوات سابقة", sumR(ea.retained) + (fa.priorYearsRetained || 0), sumR(eb.retained) + (fb.priorYearsRetained || 0), { mover: true, groupTotal: true });
-  item("أرباح الفترة الجارية (من بداية السنة)", fa.netProfit, fb.netProfit, { mover: true, groupTotal: true });
+  item("أرباح الفترة الجارية (من بداية السنة)", fa.profitClosed ? 0 : fa.netProfit, fb.profitClosed ? 0 : fb.netProfit, { mover: true, groupTotal: true });
   if (ea.partners.length || eb.partners.length) {
     item("جاري الشركاء", sumR(ea.partners), sumR(eb.partners), { mover: true, groupTotal: true });
     if (details) cmpUnionRows(ea.partners, eb.partners).forEach(r => item(r.name, r.a, r.b, { indent: true, small: true }));
@@ -16103,7 +16128,7 @@ function CompareStatements({
   const title = kind === "income" ? "مقارنة قائمة الدخل" : "مقارنة المركز المالي";
   return h("div", null, controls,
     h(StatementCard, { title, subtitle: `${colA}  ◄►  ${colB}`, companyName, wide: true, printId: "print-compare" },
-      h("div", { style: { background: "#EEF3FC", border: "1px solid #D3DFF2", borderRadius: 10, padding: "10px 12px", marginBottom: 12 } },
+      h("div", { style: { background: "#EEF3FC", border: "1px solid #EEF3FC", borderRadius: 10, padding: "10px 12px", marginBottom: 12 } },
         h("div", { style: { fontWeight: 800, color: "#8F2F18", fontSize: 13.5 } }, "الخلاصة"),
         sum.heads.map((s, i) => h("div", { key: i, style: { fontSize: 13, padding: "2px 0" } }, "• " + s)),
         listBox("أكبر الزيادات", sum.ups),
@@ -16323,7 +16348,7 @@ function AccountLeafRow({
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      color: "#c2b8a0",
+      color: "#C2B8A0",
       marginLeft: 6
     }
   }, /*#__PURE__*/React.createElement(LeafDotIcon, {
@@ -16391,7 +16416,7 @@ function AccountTreeNode({
   catLabel
 }) {
   const isOpen = !collapsed.has(node.code);
-  const bg = ["#eef1f6", "#f3efe4", "#f8f5ec"][Math.min(depth - 1, 2)] || "#f8f5ec";
+  const bg = ["#EEF1F6", "#F3EFE4", "#F8F5EC"][Math.min(depth - 1, 2)] || "#F8F5EC";
   const handleBulkChange = e => {
     const val = e.target.value;
     const names = collectLeafNames(node);
@@ -16841,7 +16866,7 @@ function TrialBalanceView({
     style: {
       padding: "10px 12px",
       textAlign: "center",
-      background: Math.abs(diff) < 1 ? "#eaf3ec" : "#faeceb",
+      background: Math.abs(diff) < 1 ? "#EAF3EC" : "#FAECEB",
       color: Math.abs(diff) < 1 ? GREEN_INK : RED_INK,
       fontSize: 12.5,
       fontWeight: 700
@@ -17227,7 +17252,7 @@ function SaveStatusBanner({
     "data-save-state": status.kind,
     style: {
       padding: '7px 14px',
-      background: status.kind === 'error' ? '#faeceb' : CREAM,
+      background: status.kind === 'error' ? '#FAECEB' : CREAM,
       color: status.kind === 'error' ? RED_INK : '#45566B',
       borderBottom: `1px solid ${RULE}`,
       fontSize: 12,
@@ -17260,7 +17285,7 @@ function SaveErrorBanner() {
   return /*#__PURE__*/React.createElement("div", {
     className: "no-print",
     style: {
-      background: "#faeceb",
+      background: "#FAECEB",
       borderBottom: `1px solid ${RULE}`,
       padding: "9px 14px"
     }
@@ -17393,7 +17418,7 @@ function VerifyEmailGate({
       padding: 26,
       maxWidth: 460,
       width: "100%",
-      boxShadow: "0 8px 24px rgba(12,60,107,0.10)"
+      boxShadow: "0 8px 24px rgba(14,42,82,0.10)"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -17455,7 +17480,7 @@ function VerifyEmailGate({
     disabled: busy
   }, busy ? "جارِ الإرسال…" : "ابعت الرسالة تاني")), err && /*#__PURE__*/React.createElement("div", {
     style: {
-      background: "#faeceb",
+      background: "#FAECEB",
       color: RED_INK,
       borderRadius: 8,
       padding: "9px 11px",
@@ -18150,7 +18175,7 @@ function MainApp({
   const onFiles = async files => {
     setBatchBusy(true);
     try {
-      const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, "ar", {
+      const sorted = [...files].sort((a, b) => fileMonthKey(a.name) - fileMonthKey(b.name) || a.name.localeCompare(b.name, "ar", {
         numeric: true
       }));
       let baseMonth, baseYear;
@@ -19223,7 +19248,7 @@ function MainApp({
     }, MONTH_NAMES[p.month - 1], " ", p.year), p.cumulative !== false && /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 8.5,
-        background: "#eef2e9",
+        background: "#EEF2E9",
         color: GREEN_INK,
         borderRadius: 10,
         padding: "1px 6px"
@@ -20218,7 +20243,7 @@ function AppLock({
       }
     }, "\u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0645\u0642\u0641\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629"), err && /*#__PURE__*/React.createElement("div", {
       style: {
-        background: "#faeceb",
+        background: "#FAECEB",
         color: RED_INK,
         borderRadius: 7,
         padding: "8px 10px",
@@ -20345,7 +20370,7 @@ class ErrorBoundary extends React.Component {
         }
       }, "\u0628\u064A\u0627\u0646\u0627\u062A\u0643 \u0645\u062D\u0641\u0648\u0638\u0629 \u0648\u0645\u0627 \u0636\u0627\u0639\u0634 \u0645\u0646\u0647\u0627 \u062D\u0627\u062C\u0629. \u062C\u0631\u0651\u0628 \u062A\u062D\u062F\u064A\u062B \u0627\u0644\u062A\u0637\u0628\u064A\u0642\u060C \u0648\u0644\u0648 \u0627\u0644\u062E\u0637\u0623 \u0627\u0633\u062A\u0645\u0631 \u0627\u0628\u0639\u062A \u0627\u0644\u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u0644\u064A \u062A\u062D\u062A."), /*#__PURE__*/React.createElement("div", {
         style: {
-          background: "#faeceb",
+          background: "#FAECEB",
           color: RED_INK,
           borderRadius: 8,
           padding: 10,
@@ -20461,7 +20486,7 @@ body.v12on #root > div > div.no-print > div:last-child{display:none !important}
 .v12tile .d i{width:6px;height:6px;border-radius:50%;background:#D7E2F2;display:block}
 .v12tile .d i.ok{background:${V.blue}}
 .v12tile .d i.warn{background:${V.brick}}
-.v12tile.empty{background:transparent;box-shadow:none;border:1.4px dashed #D8DFE9;color:#93A6C0}
+.v12tile.empty{background:transparent;box-shadow:none;border:1.4px dashed #C3D0E2;color:#93A6C0}
 .v12tile.empty .m{color:#93A6C0;font-size:11px;font-weight:600}
 .v12act{display:flex;align-items:center;gap:11px;background:#fff;border-radius:20px;padding:12px 13px;margin-top:9px;box-shadow:0 2px 12px rgba(10,27,51,.06);cursor:pointer;border:0;width:100%;font-family:${FONT};text-align:right}
 .v12act .ib{width:38px;height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:0 0 38px}
@@ -20527,7 +20552,7 @@ body.v12on .v12sticky ~ div .tbl-scroll:before{content:"";position:absolute;top:
 .v12cc .chip{background:#EAF1FB;color:#1F5FBF;font-weight:700;border-radius:999px;padding:2px 9px;font-size:10.6px}
 .v12cc .acts{display:flex;gap:7px;margin-top:13px;flex-wrap:wrap}
 .v12cc .acts button{border:0;border-radius:13px;padding:9px 15px;font:700 12.3px ${FONT};cursor:pointer}
-.v12cc .acts .p{background:linear-gradient(135deg,#1F5FBF,#154B9B);color:#fff;box-shadow:0 6px 14px rgba(31,95,191,.26)}
+.v12cc .acts .p{background:linear-gradient(135deg,#1F5FBF,#0E2A52);color:#fff;box-shadow:0 6px 14px rgba(31,95,191,.26)}
 .v12cc .acts .s{background:#F1F4F9;color:#0E2A52}
 .v12cc .acts .d{background:#FBEDE8;color:#B4472C;margin-inline-start:auto}
 .v12add{width:100%;margin-top:14px;border:1.5px dashed #C3D0E2;background:#fff;border-radius:18px;padding:15px;font:700 13px ${FONT};color:#1F5FBF;cursor:pointer}
@@ -20536,6 +20561,26 @@ body.v12on .v12sticky ~ div .tbl-scroll:before{content:"";position:absolute;top:
 .v12hdr{max-width:760px;margin:16px auto 0;border-radius:24px}
 .v12wrap{padding-top:18px}
 }
+
+/* 8.32: أيقونات بلونين وكروت أوضح */
+.ib{display:flex;align-items:center;justify-content:center;width:50px !important;height:50px !important;flex:0 0 50px !important;border-radius:17px !important;background:linear-gradient(145deg,#1F5FBF,#173F86) !important;color:#fff !important;box-shadow:0 6px 14px rgba(12,60,107,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.ib svg{width:25px;height:25px;stroke-width:1.9}
+.ib svg path{fill:currentColor;fill-opacity:.22}
+.ib.gold{background:linear-gradient(145deg,#C05536,#A03D25) !important;color:#FFFFFF !important;box-shadow:0 6px 14px rgba(180,71,44,.3)}
+.v12row .ib{width:40px !important;height:40px !important;flex:0 0 40px !important;border-radius:13px !important;background:#EAF1FB !important;color:#1F5FBF !important;box-shadow:none}
+.v12row .ib svg{width:21px;height:21px}
+.v12act{border:1px solid #DCE5F3 !important;border-radius:22px !important;box-shadow:0 8px 22px rgba(10,27,51,.08) !important;transition:transform .12s}
+.v12act:active,.v12tile:active{transform:scale(.97)}
+.v12hero{position:relative;overflow:hidden;border-radius:28px;padding:20px 18px}
+.v12hero::after{content:"";position:absolute;left:-55px;top:-65px;width:170px;height:170px;border-radius:50%;border:26px solid rgba(255,255,255,.07);pointer-events:none}
+.v12hero .big{font-size:34px}
+.v12list{border:1px solid #DCE5F3;border-radius:22px}
+.v12row{padding:13px 14px}
+.v12tile{border:1px solid #DCE5F3;border-top:4px solid #1F5FBF;border-radius:16px;padding:10px 9px}
+.v12tile.empty{border:1.5px dashed #C3D0E2}
+.v12icb{border-radius:14px}
+.v12nav button.on{background:#1F5FBF;color:#fff;border-radius:16px}
+.v12nav button svg{width:23px;height:23px}
 `;
 
 /* ---- icons ---- */
@@ -20710,7 +20755,7 @@ function V12CompanyHome(p){
           H("div", { className: "mt" }, "كل القوائم والتقارير في مكان واحد")),
         H("span", { style: { color: "#B9C7DA" } }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.chev})))),
       H("button", { className: "v12act", onClick: p.onZakat },
-        H("div", { className: "ib", style: { background: V.brickSoft, color: V.brick } }, H("svg",{width:19,height:19,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.bank}))),
+        H("div", { className: "ib gold", style: { background: V.brickSoft, color: V.brick } }, H("svg",{width:19,height:19,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.bank}))),
         H("div", { style: { flex: 1 } }, H("div", { className: "nm" }, "الزكاة " + p.year), H("div", { className: "mt" }, "الوعاء والنصاب وحصص الشركاء")),
         H("span", { style: { color: "#B9C7DA" } }, H("svg",{width:16,height:16,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}, H("path",{d:P.chev})))),
       H("div", { className: "v12note" }, "كل شهر بيحتفظ بميزانه وتصنيفه وقوائمه. اختار شهر تفتحه.")
