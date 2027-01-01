@@ -367,7 +367,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.8";
+const APP_VERSION = "9.9";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -6376,7 +6376,6 @@ async function exportStatementPdf({
   fileName,
   companyName,
   title,
-  orientation,
   fontFactor,
   attempt
 }) {
@@ -6609,7 +6608,6 @@ function ExportBtns({
   pdfTarget,
   pdfKey,
   pdfName,
-  pdfLandscape,
   buildPdfItems
 }) {
   const [open, setOpen] = useState(false);
@@ -6656,27 +6654,8 @@ function ExportBtns({
   const [pdfMonthSel, setPdfMonthSel] = useState("");
   const [mergePdf, setMergePdf] = useState(false);
   const [asImage, setAsImage] = useState(false);
-  // اتجاه الـPDF: تلقائي (لكل قائمة اتجاهها المناسب) أو أفقي أو عمودي لكل القوائم — بيتحفظ على الجهاز
-  const [orient, setOrientState] = useState(() => {
-    try {
-      /* 9.4: تصفير مرة واحدة لاختيار الاتجاه المحفوظ على الجهاز — ممكن يكون
-         اتساب على «عمودي» من تجربة قديمة، والافتراضي المطلوب «تلقائي» */
-      if (!localStorage.getItem("pdfOrientV2")) {
-        localStorage.setItem("pdfOrientV2", "1");
-        localStorage.setItem("pdfOrient", "auto");
-        return "auto";
-      }
-      return localStorage.getItem("pdfOrient") || "auto";
-    } catch (e) {
-      return "auto";
-    }
-  });
-  const setOrient = v => {
-    setOrientState(v);
-    try {
-      localStorage.setItem("pdfOrient", v);
-    } catch (e) {/* مش مشكلة */}
-  };
+  /* 9.9: مفيش اختيار اتجاه للمستخدم — كل قائمة بتحدد اتجاهها من شكل محتواها
+     (العريض أفقية، الطويل عمودي) جوه كود التقرير نفسه. */
   const toggle = k => setSel({
     ...sel,
     [k]: !sel[k]
@@ -6753,7 +6732,8 @@ function ExportBtns({
     try {
       let payload = null;
       if (buildPdfItems && pdfKey) {
-        const items = buildPdfItems([pdfKey], pdfMonthSel).map(it => orient === "auto" ? it : { ...it, landscape: orient === "landscape" });
+        /* 9.9: اتجاه كل قائمة جاي من تعريفها هي — مفيش تدخل من المستخدم */
+        const items = buildPdfItems([pdfKey], pdfMonthSel);
         const ps = await exportMultiPdf({ items, fileName: pdfName, merge: false });
         payload = ps && ps[0];
       } else {
@@ -6761,8 +6741,7 @@ function ExportBtns({
           targetId: pdfTarget,
           fileName: pdfName,
           companyName,
-          title: pdfName,
-          orientation: pdfTarget === "print-balance" ? "portrait" : orient === "auto" ? pdfLandscape ? "landscape" : "portrait" : orient
+          title: pdfName
         });
       }
       if (payload) setReady([payload]);
@@ -6779,10 +6758,8 @@ function ExportBtns({
     }
     setBusyPdf(true);
     try {
-      const items = buildPdfItems(which, pdfMonthSel).map(it => orient === "auto" ? it : {
-        ...it,
-        landscape: orient === "landscape"
-      });
+      /* 9.9: الاتجاه من تعريف كل قائمة، مش من اختيار على الشاشة */
+      const items = buildPdfItems(which, pdfMonthSel);
       if (!items.length) {
         alert("لا توجد بيانات للقوائم المختارة.");
         setBusyPdf(false);
@@ -6852,35 +6829,7 @@ function ExportBtns({
       gridTemplateColumns: "repeat(3, 1fr)",
       gap: 6
     }
-  }, (pdfTarget || buildPdfItems) && /*#__PURE__*/React.createElement("div", {
-    style: {
-      gridColumn: "1 / -1",
-      display: "flex",
-      alignItems: "center",
-      gap: 6,
-      fontSize: 11.5,
-      color: "#5A6A80"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 600
-    }
-  }, "\u0627\u062A\u062C\u0627\u0647 \u0627\u0644\u0640PDF:"), [["auto", "تلقائي"], ["landscape", "أفقي"], ["portrait", "عمودي"]].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
-    key: k,
-    onClick: () => setOrient(k),
-    style: {
-      flex: 1,
-      padding: "6px 4px",
-      borderRadius: 8,
-      fontSize: 12,
-      fontWeight: 700,
-      cursor: "pointer",
-      fontFamily: "inherit",
-      border: `1.5px solid ${orient === k ? INK : RULE}`,
-      background: orient === k ? INK : "#fff",
-      color: orient === k ? "#fff" : INK
-    }
-  }, l))), /*#__PURE__*/React.createElement(GhostBtn, {
+  }, /*#__PURE__*/React.createElement(GhostBtn, {
     icon: FileSpreadsheet,
     onClick: () => setOpen(!open),
     style: {
@@ -17355,7 +17304,6 @@ function MainApp({
          دلوقتي بيروح لنفس مستند PdDist بتاع التصدير المتعدد. */
       profit_dist: "profit_dist"
     }[stmtTab] || null,
-    pdfLandscape: stmtTab === "compare" || stmtTab === "home" || stmtTab === "trial" || stmtTab === "debtors_top" || stmtTab === "debtors_compare" || stmtTab === "expense_review" || stmtTab === "branch_income" || stmtTab === "partners" || stmtTab === "fixed_assets",
     buildPdfItems: (which, monthId) => {
       const p = monthId ? sortedPeriods.find(x => x.id === monthId) : activePeriod;
       const mLabel = p ? `${MONTH_NAMES[p.month - 1]} ${p.year}` : "";
@@ -17378,8 +17326,9 @@ function MainApp({
         })
       });
       if (which.includes("income_monthly") && mFig) items.push({
-        // 9.2: القوائم العريضة بتطلع أفقية في «تلقائي» — الاتجاه جزء من هوية كل تقرير
-        landscape: true,
+        /* 9.9: قائمة الدخل جدول طويل ضيق (٤ أعمدة) — بتطلع عمودية تملأ الورقة،
+           والأفقية كانت بتسيب فراغ كبير على الجنبين. الاتجاه جزء من هوية التقرير. */
+        landscape: false,
         doc: true,
         title: `قائمة دخل شهر ${mLabel} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(DetailedIncomeStatement, {
@@ -17392,7 +17341,8 @@ function MainApp({
         })
       });
       if (which.includes("income_annual") && annualFigures) items.push({
-        landscape: true,
+        /* 9.9: زي الشهرية — قائمة الدخل السنوي عمودية */
+        landscape: false,
         doc: true,
         title: `قائمة الدخل السنوي ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(DetailedIncomeStatement, {
@@ -18414,6 +18364,11 @@ const PD_CSS = `
 .pd-distx .pd-notes{margin-top:14px;padding:12px 16px}
 .pd-distx .pd-notes-h{font-size:15.5px;margin-bottom:6px}
 .pd-distx .pd-note-r{font-size:14.5px;line-height:1.7}
+/* 9.9: أرباح وزكاة الشركاء — نفس المعالجة: صفوف أطول وخط أكبر تملأ الورقة الأفقية */
+.pd-partx thead th{font-size:16px;padding:11px 10px}
+.pd-partx .pd-it td{font-size:19.5px;padding:12px 10px}
+.pd-partx .pd-grand td{font-size:20px;padding:13px 10px}
+.pd-partx .pd-grand td.n{font-size:21px}
 .pd-bs{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .pd-bs-h{background:${PD.soft};color:${PD.ink};font-size:15px;font-weight:700;padding:6px 10px;border-bottom:2px solid ${PD.ink};text-align:center}
 .pd-bs-t{width:100%;border-collapse:collapse}
@@ -18716,7 +18671,7 @@ function PdPartners({ report, companyName, yearLabel }) {
     { label: "زكاة السنة", value: pdNum(t.zakat), sub: "من تقرير الزكاة" }
   ];
   return H(PdDoc, { width: 1160, company: companyName, title: "أرباح الشركاء وزكاة السنة المالية", subtitle: "عن سنة " + yearLabel, kpis },
-    H("table", { className: "pd-t" },
+    H("table", { className: "pd-t pd-partx" },
       H("thead", null, H("tr", null,
         H("th", { className: "lbl" }, "الشريك"),
         H("th", { className: "p" }, "الحصة"),
