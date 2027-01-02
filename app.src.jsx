@@ -373,7 +373,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.0";
+const APP_VERSION = "10.0.1";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -19462,11 +19462,45 @@ function V13Companies(props) {
   const roleOf = function (c) { try { return typeof getRole === "function" ? getRole(c, props.user) : "owner"; } catch (e) { return "owner"; } };
   const ask = function (msg, def) { const v = window.prompt(msg, def || ""); return v === null ? null : v.trim(); };
   const [menu, setMenu] = React.useState(null);
+  /* 10.0.1: الشركة اللي اتفتحت قبل كده بس هي اللي عليها ملخّص مخزّن، والباقي
+     كان بيطلع «—» في الرئيسية. هنا بنقرا فترات أي شركة ناقصة ملخّص مرة واحدة
+     (قراءة بس، مفيش كتابة) ونحسب آخر شهر وصافي ربحه للعرض. */
+  const [extra, setExtra] = React.useState({});
+  const askedRef = React.useRef({});
+  React.useEffect(function () {
+    let cancelled = false;
+    list.forEach(function (c) {
+      if (typeof c.lastNet === "number" && c.lastMonth) return;
+      if (askedRef.current[c.id]) return;
+      askedRef.current[c.id] = true;
+      db.collection("companies").doc(c.id).collection("periods").get().then(function (snap) {
+        if (cancelled) return;
+        const arr = snap.docs.map(function (d) { return d.data(); });
+        arr.sort(function (a, b) { return (a.year - b.year) || (a.month - b.month); });
+        const latest = arr[arr.length - 1];
+        let net = null;
+        if (latest && latest.rows) {
+          try {
+            net = Math.round(computeFigures(latest.rows, latest.openingInventory || 0, c.cogsMethod).netProfit || 0);
+          } catch (e) { net = null; }
+        }
+        setExtra(function (prev) {
+          const nx = Object.assign({}, prev);
+          nx[c.id] = { count: arr.length, year: latest ? latest.year : null, month: latest ? latest.month : null, net: net };
+          return nx;
+        });
+      }).catch(function () {});
+    });
+    return function () { cancelled = true; };
+  }, [list]);
   const row = function (c) {
     const role = roleOf(c);
-    const pc = c.periodCount !== undefined ? c.periodCount : ((c.periods || []).length);
-    const hasNet = typeof c.lastNet === "number" && c.lastMonth;
-    const meta = (pc ? pc + " فترة" : "بدون بيانات بعد") + (hasNet ? " · آخرها " + MONTH_NAMES[c.lastMonth - 1] + " " + c.lastYear : "");
+    const ex = extra[c.id] || null;
+    const stored = typeof c.lastNet === "number" && c.lastMonth ? { net: c.lastNet, month: c.lastMonth, year: c.lastYear } : null;
+    const sum = stored || (ex && ex.month && typeof ex.net === "number" ? ex : null);
+    const pc = c.periodCount !== undefined ? c.periodCount : (ex ? ex.count : ((c.periods || []).length));
+    const hasNet = !!sum;
+    const meta = (pc ? pc + " فترة" : "بدون بيانات بعد") + (hasNet ? " · آخرها " + MONTH_NAMES[sum.month - 1] + " " + sum.year : "");
     return H("div", { className: "v13crow", key: c.id },
       H("button", { className: "v13cmain", onClick: function () { props.onOpen(c.id); } },
         H("div", { className: "v13cico" }, H("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.file }))),
@@ -19474,7 +19508,7 @@ function V13Companies(props) {
           H("div", { className: "v13cn" }, c.name),
           H("div", { className: "v13cm" }, meta + (role === "owner" ? "" : role === "editor" ? " · تعديل" : " · مشاهدة"))),
         H("div", { className: "v13cval" },
-          hasNet ? H("b", null, money(c.lastNet)) : H("b", { className: "dim" }, "—"),
+          hasNet ? H("b", null, money(sum.net)) : H("b", { className: "dim" }, "—"),
           H("span", null, "صافي الربح"))),
       H("button", { className: "v13cdots", title: "خيارات", onClick: function () { setMenu(menu === c.id ? null : c.id); } }, "⋯"),
       menu === c.id ? H("div", { className: "v13cmenu" },
