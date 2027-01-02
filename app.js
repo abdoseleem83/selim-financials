@@ -11082,20 +11082,7 @@ function ExportBtns({
           console.warn("code pdf failed", e2);
         }
       }
-      /* 10.2: كشف أرصدة العملاء بقى يتكتب بالكود (نص حقيقي) وينزل على طول */
-      if (pdfKey === "cs_customers_only" && active) {
-        await loadPdfEngine();
-        const cs = customersSuppliersReport(sortedPeriods, selectedYear);
-        const doc = buildCustomersPdf({
-          groups: cs.groups,
-          companyName: active.name,
-          asOfLabel: cs.asOfLabel
-        });
-        doc.save(`كشف أرصدة العملاء ${selectedYear} لشركة ${active.name}.pdf`);
-        setOpen(false);
-        setBusyPdf(false);
-        return;
-      }
+      /* 10.10: فرع كشف العملاء القديم اتشال — المحرك النصي بيغطيه */
       /* 10.8: مفيش طباعة متصفح خالص — التقرير اللي مش مدعوم بيقول للمستخدم بصراحة */
       alert("التقرير ده مش مدعوم للتصدير المباشر.");
       setOpen(false);
