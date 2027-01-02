@@ -2617,7 +2617,7 @@ const FONTS = `
 }
 .print-footer { display: none; }
 /* max-width مرفوع: لو المحتوى محتاج أعرض من 900px يمدّ بدل ما يتقص،
-   وexportStatementPdf بيقيس العرض الحقيقي ويصوّره كامل */
+   (اتشال في 10.8: مفيش طباعة متصفح ولا تصوير HTML) */
 .export-wide { width: 900px !important; max-width: none !important; }
 .export-wide table { width: 100% !important; font-size: 25px !important; table-layout: auto !important; border-collapse: collapse !important; }
 /* مهم: مانفرضش font-weight ولا نلغي أوزان العناصر — التصدير كان بيخلّي
@@ -2775,7 +2775,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.7";
+const APP_VERSION = "10.8";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -8510,50 +8510,6 @@ async function exportMultiPdf({
 /* 10.1: تصدير PDF بنص حقيقي (مش صورة). بنرسم نفس مستندات التقارير في حاوية
    مخفية ونادي طباعة المتصفح: اللي يطلع منها PDF نصه بيتحدد ويتزوم من غير
    ما يبوظ، وحجم الملف صغير. المستخدم بيختار «حفظ كـ PDF» في نافذة الطباعة. */
-async function printPdfItems({
-  items
-}) {
-  if (!items || !items.length) throw new Error("لا توجد قوائم للتصدير");
-  const host = document.createElement("div");
-  host.className = "selim-print-host";
-  host.setAttribute("dir", "rtl");
-  host.style.cssText = "position:absolute;top:0;right:0;left:0;background:#fff;";
-  document.body.appendChild(host);
-  const root = ReactDOM.createRoot(host);
-  root.render(H("div", null, items.map((it, i) => H("div", {
-    className: "print-area selim-print-page",
-    key: i
-  }, it.element))));
-  await new Promise(r => setTimeout(r, 900));
-  let done = false;
-  const cleanup = () => {
-    if (done) return;
-    done = true;
-    document.documentElement.classList.remove("selim-printing");
-    window.removeEventListener("afterprint", cleanup);
-    try {
-      root.unmount();
-    } catch (e) {}
-    host.remove();
-  };
-  document.documentElement.classList.add("selim-printing");
-  window.addEventListener("afterprint", cleanup);
-  setTimeout(() => {
-    try {
-      window.print();
-    } catch (e) {
-      cleanup();
-      alert("تعذّر فتح الطباعة: " + e.message);
-      return;
-    }
-    setTimeout(cleanup, 1500);
-  }, 200);
-  return true;
-}
-
-/* 10.2: محرّك PDF نصي — jsPDF + خط عربي مضمّن + تشكيل (arabic-persian-reshaper)
-   وترتيب ثنائي الاتجاه (bidi-js). كل الاتنين متضمّنين في vendor/ وشغالين أوفلاين.
-   الناتج نص حقيقي: يتحدد ويتزوم من غير ما يبوظ، والحجم صغير. */
 async function loadPdfEngine() {
   await loadScript("vendor/jspdf.umd.min.js");
   await loadScript("vendor/arabic-reshaper.js");
@@ -9563,6 +9519,7 @@ function buildHomePdf({
       k: "it",
       neg: m.netProfit < 0,
       cells: {
+        idx: String(rows.length + 1),
         month: m.name,
         gross: pdfMoney(m.grossSales),
         net: pdfMoney(m.netSales),
@@ -9641,8 +9598,14 @@ function buildHomePdf({
       sub: "هامش " + pct(annual.netMargin || 0)
     }],
     columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
       key: "month",
       label: "الشهر",
+      w: 30,
       w: 24,
       kind: "txt"
     }, {
@@ -10926,236 +10889,6 @@ function autoLandFor(el) {
   if (cols >= 1) return aspect > 1.8;
   return aspect > 1.4;
 }
-async function exportStatementPdf({
-  targetId,
-  fileName,
-  companyName,
-  title,
-  fontFactor,
-  attempt
-}) {
-  const ff = fontFactor || 1;
-  const att = attempt || 0;
-  const el = document.getElementById(targetId);
-  if (!el) {
-    alert("لا توجد قائمة معروضة لتصديرها. افتح القائمة المطلوبة أولاً.");
-    return;
-  }
-  await loadScript("vendor/html2canvas.min.js");
-  await loadScript("vendor/jspdf.umd.min.js");
-  /* 8.29: الاتجاه أوتوماتيك من شكل الجدول (عدد الأعمدة + نسبة العرض للارتفاع) */
-  const land = autoLandFor(el);
-  /* عرض الورقة بالسنتيمتر محوّل لپيكسل — مساحة التصوير ما تعديش الورقة */
-  const pageCapPx = Math.round(((land ? 297 : 210) - 14) * 96 / 25.4);
-  const narrow = targetId === "print-balance";
-  el.classList.add(land ? "export-land" : "export-wide");
-  if (narrow) el.classList.add("export-narrow");
-  const restoreType = normalizePrintType(el, targetId === "print-partners" ? PRINT_TYPE_SCALE_WIDE : null, ff);
-  const restoreWhite = targetId === "print-balance" ? whitewashPrint(el) : () => {};
-  const restoreBands = bandRows(el);
-  try {
-    await new Promise(r => setTimeout(r, 90));
-    // لازم نقيس العرض الحقيقي للمحتوى مش عرض العنصر: لو الأرقام طويلة (شركة
-    // أرقامها بعشرات الملايين) الجدول بيتجاوز الـ900px، وhtml2canvas بياخد عرض
-    // العنصر بس فالزيادة بتتقص — أرقام مأكولة من الشمال في المستند الرسمي.
-    /* 8.27: في RTL الجدول الواسع بيتعدى حد العنصر من الشمال، وhtml2canvas
-       بيقص على عرض العنصر — فتطلع الأرقام مقطوعة. بنقيس اتحاد حدود كل
-       العناصر جوه التقارير ونوسّع التصوير عليه. */
-    const box = el.getBoundingClientRect();
-    let minL = box.left, maxR = box.right;
-    el.querySelectorAll("*").forEach(n => {
-      const r = n.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        if (r.left < minL) minL = r.left;
-        if (r.right > maxR) maxR = r.right;
-      }
-    });
-    /* 8.27: أي أب بـ overflow:hidden بيقص الجدول الواسع قبل التصوير أصلاً —
-       بنفتحه وقت التصوير بس وبعدين نرجّعه. */
-    const clipFix = [];
-    let anc = el.parentElement;
-    while (anc && anc !== document.body) {
-      const cs = window.getComputedStyle(anc);
-      if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
-        clipFix.push([anc, anc.getAttribute("style")]);
-        anc.style.setProperty("overflow", "visible", "important");
-      }
-      anc = anc.parentElement;
-    }
-    const unclip = () => clipFix.forEach(pair => {
-      if (pair[1] == null) pair[0].removeAttribute("style");else pair[0].setAttribute("style", pair[1]);
-    });
-    /* 8.27: لو جدول التقارير أعرض من مساحة التصدير، بنوسّع مساحة التصدير نفسها
-       لعرض الجدول قبل التصوير (والـPDF بيصغّرها للصفحة بعدين) بدل ما الشمال يتقص. */
-    let tableW = 0;
-    const tblRestore = [];
-    el.querySelectorAll("table").forEach(t => {
-      const sw = t.style.width, sl = t.style.tableLayout;
-      t.style.setProperty("width", "auto", "important");
-      t.style.setProperty("table-layout", "auto", "important");
-      t.querySelectorAll("td,th").forEach(c => {
-        if (c.style.whiteSpace) return;
-        c.style.setProperty("white-space", "nowrap", "important");
-        c.dataset.nw = "1";
-        /* 8.29: عمود الأرقام ياخد مساحة كافية حوالين الرقم — الأعمدة الفاضية
-           تتضيق والمساحة تروح للرقم نفسه بدل ما يتزنق. */
-        if (/\d[\d,]*\.\d{2}/.test(c.textContent || "")) {
-          const need = Math.ceil(c.scrollWidth) + 14;
-          c.style.setProperty("min-width", need + "px", "important");
-          c.dataset.mw = "1";
-        }
-      });
-      tableW = Math.max(tableW, t.scrollWidth);
-      tblRestore.push(() => {
-        t.style.width = sw;
-        t.style.tableLayout = sl;
-        t.querySelectorAll("td[data-nw],th[data-nw]").forEach(c => {
-          c.style.removeProperty("white-space");
-          delete c.dataset.nw;
-        });
-        t.querySelectorAll("td[data-mw],th[data-mw]").forEach(c => {
-          c.style.removeProperty("min-width");
-          delete c.dataset.mw;
-        });
-      });
-    });
-    /* 8.29: عمود الأرقام ميتفرّدش على الفاضي — عرض مساحة التصدير يبقى على قد
-       أوسع جدول بمحتواه الفعلي، والـPDF بيكبّر المحتوى لعرض الصفحة بعد كده،
-       فالمساحة الزايدة تروح لصالح خط أكبر بدل فراغ جوه الأعمدة. */
-    /* 8.29: ضبط عرض مساحة التصدير على محتوى الجداول — للتقارير الجدولية المفردة.
-       لوحة القيادة (كروت + جدول) والمركز المالي (عمودين) ليهم تخطيط خاص. */
-    const shrinkable = targetId === "print-income" || targetId === "print-equity" || targetId === "print-partners";
-    let restoreElW = () => {};
-    if (tableW > 0 && shrinkable) {
-      /* عرض العنصر = اتحاد محتواه الفعلي (مش عرض الجدول الواحد — المركز المالي
-         عمودين جانب بعض). الأعمدة بقت على قد محتواها، فالفراغ بيروح. */
-      const u0 = el.getBoundingClientRect();
-      let uL = u0.right, uR = u0.left;
-      el.querySelectorAll("table").forEach(t => {
-        const r = t.getBoundingClientRect();
-        if (r.width > 0) {
-          if (r.left < uL) uL = r.left;
-          if (r.right > uR) uR = r.right;
-        }
-      });
-      /* 8.29: العرض ما يعديش عرض الورقة — كده مساحة التصوير على قد الصفحة
-         بالظبط والمقياس ١:١ (الخط ما يتصغّرش من غير داعي)، وقياس امتلاء
-         الصفحة يبقى حقيقي بدل ما يتقاس على كانفس أعرض من الورقة. */
-      const uw = uR > uL ? Math.ceil(uR - uL) + 8 : Math.ceil(el.offsetWidth);
-      const prevW = el.style.getPropertyValue("width");
-      const prevMW = el.style.getPropertyValue("max-width");
-      el.style.setProperty("width", uw + "px", "important");
-      el.style.setProperty("max-width", "none", "important");
-      /* 8.29: لازم العرض المظبوط يرجع زي ما كان — من غيره أي محاولة تانية
-         (تكبير خط / توزيع صفوف) بتقيس على عرض قديم فتطلع مصغّرة. */
-      restoreElW = () => {
-        if (prevW) el.style.setProperty("width", prevW); else el.style.removeProperty("width");
-        if (prevMW) el.style.setProperty("max-width", prevMW); else el.style.removeProperty("max-width");
-      };
-      await new Promise(r => setTimeout(r, 60));
-    } else {
-      tblRestore.forEach(f => f());
-    }
-    /* بعد التوسيع لازم نعيد القياس — الحد الشمال للعنصر بيتحرك */
-    const box2 = el.getBoundingClientRect();
-    let minL2 = box2.left, maxR2 = box2.right;
-    el.querySelectorAll("*").forEach(n => {
-      const r = n.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        if (r.left < minL2) minL2 = r.left;
-        if (r.right > maxR2) maxR2 = r.right;
-      }
-    });
-    const overLeft = Math.max(0, Math.ceil(box2.left - minL2));
-    const fullW = Math.max(el.scrollWidth, el.offsetWidth, box2.width, Math.ceil(maxR2 - minL2));
-    // الألوان بتتهدّى وقت التصوير بس، وبترجع زي ما كانت بعده
-    const restoreCalm = el.classList.contains("pdoc") ? function () {} : calmPdfColors(el);
-    /* 8.29: الجدول يتظبط على عرض الورقة (مش على عرضه الطبيعي) — كده مساحة
-       التصوير على قد الصفحة والمقياس ١:١، والخط بيطلع بأكبر حجم يدخل. */
-    const restoreFit = fitTablesWidth(el, fullW - 2);
-    const restoreBal = targetId === "print-balance" ? tightenBalance(el) : () => {};
-    let canvas;
-    let balanceRows = null;
-    let safeCutsNow = null;
-    try {
-      canvas = await window.html2canvas(el, {
-        scale: 2,
-        backgroundColor: "#FFFFFF",
-        useCORS: true,
-        width: Math.ceil(fullW),
-        x: overLeft,
-        windowWidth: Math.ceil(fullW)
-      });
-      /* القياس هنا — والأنماط لسه مطبّقة على العنصر */
-      safeCutsNow = computeSafeCuts(el, canvas);
-      if (targetId === "print-balance") balanceRows = collectBalanceRows(el, canvas);
-    } finally {
-      restoreElW();
-      restoreBal();
-      restoreFit();
-      restoreCalm();
-      restoreType();
-      unclip();
-      tblRestore.forEach(f => f());
-      restoreBands();
-      restoreWhite();
-    }
-    const jsPDF = window.jspdf.jsPDF;
-    const pdf = new jsPDF({
-      orientation: land ? "landscape" : "portrait",
-      unit: "mm",
-      format: "a4"
-    });
-    const contImg = await buildContHeaderImg(title || fileName || "تقرير", land);
-    // عيّنة لقياس ارتفاع التذييل — بص التعليق في exportMultiPdf
-    const foot = await buildFooterImg(land, 1, 1);
-    const safeCuts = safeCutsNow || { cuts: [], majors: [] };
-    if (targetId === "print-balance" && balanceRows) {
-      /* 8.26: المركز المالي بيتقص لكل عمود على حد صفّه (شوف addTwoColumnPages) */
-      const done = await addTwoColumnPages(pdf, canvas, balanceRows, contImg, land, foot, 0.85, 1);
-      if (!done) await addCanvasPages(pdf, canvas, contImg, land, true, foot, 0.8, safeCuts, 0.85, true);
-    } else {
-      /* ارتفاع العنوان في الكانفس — عشان الجدول يتوسّط تحته بدل ما يتحرك كله */
-      let headerPx = 0;
-      if (targetId === "print-partners" || targetId === "print-equity") {
-        const firstTbl = el.querySelector("table");
-        if (firstTbl) {
-          const hb = firstTbl.getBoundingClientRect().top - box2.top;
-          if (hb > 8) headerPx = Math.round(hb * 2);
-        }
-      }
-      await addCanvasPages(pdf, canvas, contImg, land, true, foot, targetId === "print-home" ? 0.8 : DEFAULT_FIT_MIN, safeCuts, 1, false, headerPx);
-    }
-    /* 8.29: لو المحتوى طلع صفحة واحدة نصها فاضي، بنكبّر الخط ونعيد التصدير
-       (لحد ١.٥×) — الصفحة تبقى محتوية والخط أوضح. لو التكبير خلّى المستند
-       يحتاج صفحتين، بنرجع للنسخة اللي دخلت في صفحة. */
-    const pw = land ? 297 : 210;
-    const ph = land ? 210 : 297;
-    const usedMm = canvas.height * (pw - 14) / canvas.width;
-    const fill = usedMm / (ph - 14);
-    const pagesNow = pdf.getNumberOfPages();
-    if (pagesNow === 1 && att < 3 && targetId !== "print-balance" && targetId !== "print-home") {
-      /* 8.29: مفيش توزيع صفوف — الصفوف تفضل مضغوطة زي الطبيعي. الصفحة القصيرة
-         بتتوسّط رأسيًا في addCanvasPages، والخط بيكبر لو فيه مساحة أفقية. */
-
-      const cwCss = canvas.width / 2;
-      if (fill < 0.62 && ff < 1.5 && cwCss <= pageCapPx * 1.25) {
-        const bigger = await exportStatementPdf({
-          targetId, fileName, companyName, title, orientation,
-          fontFactor: Math.min(1.5, ff * 1.22), attempt: att + 1
-        });
-        if (bigger && (bigger.pages || 9) <= 1) return bigger;
-      }
-    }
-    const outFile = pdfToFile(pdf, fileName);
-    if (outFile) { outFile.pages = pagesNow; outFile.fill = fill; }
-    return outFile;
-  } finally {
-    el.classList.remove("export-wide");
-    el.classList.remove("export-land");
-    el.classList.remove("export-narrow");
-  }
-}
 function ExportBtns({
   companyName,
   exportData,
@@ -11324,23 +11057,11 @@ function ExportBtns({
         setBusyPdf(false);
         return;
       }
-      if (buildPdfItems && pdfKey) {
-        /* 9.9: اتجاه كل قائمة جاي من تعريفها هي — مفيش تدخل من المستخدم */
-        const items = buildPdfItems([pdfKey], pdfMonthSel);
-        /* 10.1: طباعة المتصفح → PDF نص حقيقي */
-        await printPdfItems({ items });
-        setOpen(false);
-        setBusyPdf(false);
-        return;
-      } else {
-        payload = await exportStatementPdf({
-          targetId: pdfTarget,
-          fileName: pdfName,
-          companyName,
-          title: pdfName
-        });
-      }
-      if (payload) setReady([payload]);
+      /* 10.8: مفيش طباعة متصفح خالص — التقرير اللي مش مدعوم بيقول للمستخدم بصراحة */
+      alert("التقرير ده مش مدعوم للتصدير المباشر.");
+      setOpen(false);
+      setBusyPdf(false);
+      return;
     } catch (e) {
       alert("تعذّر تصدير PDF: " + e.message);
     }
@@ -11354,17 +11075,35 @@ function ExportBtns({
     }
     setBusyPdf(true);
     try {
-      /* 9.9: الاتجاه من تعريف كل قائمة، مش من اختيار على الشاشة */
-      const items = buildPdfItems(which, pdfMonthSel);
-      if (!items.length) {
-        alert("لا توجد بيانات للقوائم المختارة.");
+      /* 10.8: كل تقرير بيتولّد لوحده بالكود وينزل ملف PDF مستقل —
+         مفيش طباعة متصفح ولا ملف واحد فيه كل حاجة. */
+      if (!buildCodePdf) {
+        alert("التصدير المباشر مش متاح.");
         setBusyPdf(false);
         return;
       }
-      /* 10.1: طباعة المتصفح → PDF نص حقيقي بدل صورة html2canvas */
-      await printPdfItems({ items });
+      const labelOf = k => {
+        const hit = (typeof opts !== "undefined" ? opts : []).find(o => o.k === k);
+        return hit ? hit.l : k;
+      };
+      let saved = 0;
+      const failed = [];
+      for (const k of which) {
+        try {
+          const doc = await buildCodePdf([k], pdfMonthSel);
+          if (!doc) { failed.push(labelOf(k)); continue; }
+          const nm = `${labelOf(k)} ${selectedYear} لشركة ${active ? active.name : ""}`.trim();
+          doc.save(nm + ".pdf");
+          saved++;
+          await new Promise(r => setTimeout(r, 350));
+        } catch (e) {
+          failed.push(labelOf(k));
+        }
+      }
       setPdfOpen(false);
       setBusyPdf(false);
+      if (!saved) alert("تعذّر تصدير التقارير المختارة.");
+      else if (failed.length) alert(`اتصدّر ${saved} تقرير. اللي ما اتصدّرش: ${failed.join("، ")}.`);
       return;
     } catch (e) {
       alert("تعذّر تصدير PDF: " + e.message);
@@ -17537,13 +17276,15 @@ function ZakatModule({
         await new Promise(r => setTimeout(r, 350));
       }
       try {
-        const payload = await exportStatementPdf({
-          targetId: "print-zakat",
-          fileName: companyName ? `حساب الزكاة لشركة ${companyName}` : "حساب الزكاة",
+        /* 10.8: الزكاة بتتكتب بالكود وتنزل ملف على طول */
+        await loadPdfEngine();
+        const zkNow = computeZakatDetail(data);
+        const docZk = buildZakatPdf({
+          zk: zkNow,
           companyName: companyName || "",
-          title: companyName ? `حساب الزكاة لشركة ${companyName}` : "حساب الزكاة"
+          year: zkNow && zkNow.year ? zkNow.year : new Date().getFullYear()
         });
-        if (payload) setZakatPdf(payload);
+        docZk.save((companyName ? `حساب الزكاة لشركة ${companyName}` : "حساب الزكاة") + ".pdf");
       } catch (e) {
         alert("تعذّر تصدير PDF: " + e.message);
       }
