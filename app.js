@@ -2775,7 +2775,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.8";
+const APP_VERSION = "10.9";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -8562,6 +8562,7 @@ function selimLossLabel(label, v) {
   if (t.indexOf("ربح") !== -1) return t.replace("ربح", "خسارة");
   return t;
 }
+const PDF_BAL_GRP = "tint";
 const PDF_TEXT = [33, 39, 47];
 const PDF_SUB = [15, 47, 92];
 const PDF_SUB_BG = [245, 227, 218];
@@ -9029,13 +9030,24 @@ function buildBalancePdf({
           color: [255, 255, 255]
         });
       } else if (r.t === "grp") {
-        doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
-        doc.line(cL, y + rowH, cR, y + rowH);
+        /* 10.8: العناوين الفرعية المرقّمة (أولاً: خزائن …) بلون واضح بدل الأسود العادي.
+           PDF_BAL_GRP: "tint" = شريط أزرق فاتح + نص كحلي، "navy" = نص كحلي بولد بس */
+        if (PDF_BAL_GRP === "tint") {
+          doc.setFillColor(PDF_SOFT[0], PDF_SOFT[1], PDF_SOFT[2]);
+          doc.rect(cL, y, cR - cL, rowH, "F");
+          doc.setDrawColor(PDF_SUB_LINE[0], PDF_SUB_LINE[1], PDF_SUB_LINE[2]);
+          doc.setLineWidth(0.25);
+          doc.line(cL, y + 0.15, cR, y + 0.15);
+          doc.setLineWidth(0.2);
+        } else {
+          doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+          doc.line(cL, y + rowH, cR, y + rowH);
+        }
         const fg = pdfFit(doc, r.text, cR - cL - 4, bodySize, true, 7);
         pdfTxt(doc, fg.text, cR - 2, y + rowH / 2, {
           bold: true,
           size: fg.size,
-          color: PDF_TEXT
+          color: PDF_INK
         });
       } else if (r.t === "sub") {
         doc.setFillColor(PDF_SUB_BG[0], PDF_SUB_BG[1], PDF_SUB_BG[2]);
