@@ -2581,6 +2581,29 @@ const FONTS = `
   .print-area .acc-code, .print-area .acc-code-col { display: none !important; }
   .print-area { position: absolute; top: 0; right: 0; left: 0; width: 100%; max-width: 100% !important; box-shadow: none !important; border: none !important; }
   @page { size: A4; margin: 14mm; }
+  /* 10.1: تصدير PDF نص حقيقي عن طريق طباعة المتصفح بدل صورة html2canvas */
+  html.selim-printing #root { display: none !important; }
+  html.selim-printing .selim-print-host, html.selim-printing .selim-print-host * { visibility: visible !important; }
+  .selim-print-host { position: static !important; }
+  .selim-print-host .pdoc { width: 100% !important; max-width: 100% !important; }
+  /* grid مابيتقسّمش على صفحات في كروم — بنحوّله بلوك عشان الجدول يمتد طبيعي */
+  .selim-print-host .pd-cs, .selim-print-host .pd-cs2 { display: block !important; }
+  .selim-print-host .pd-cs > * + * { margin-top: 12px; }
+  /* pd-cs-block كان فيه break-inside:avoid — ده اللي كان بيزق الجدول كله لصفحة جديدة */
+  .selim-print-host .pd-cs-block { break-inside: auto !important; page-break-inside: auto !important; display: block !important; }
+  .selim-print-host .pd-t { break-inside: auto !important; }
+  /* المركز المالي: عمودين بعرض متساوي وأرقام مش بتتقص */
+  .selim-print-host .pd-bs { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+  .selim-print-host .pd-bs-t { table-layout: fixed !important; }
+  .selim-print-host .pd-bs-t td.n { width: 84px !important; font-size: 12.5px !important; }
+  .selim-print-host .pd-t thead { display: table-header-group; }
+  /* مفيش قواعد منع قطع على أي عنصر جوه المستند — هي اللي كانت بتزق الجدول لصفحة جديدة */
+  .selim-print-host .pd-it, .selim-print-host .pd-sub-t { break-inside: avoid; }
+  /* الحاوية بتطبع من غير position:absolute — الـabsolute كان بيقص الجدول على أول صفحة */
+  .selim-print-host, .selim-print-host .print-area { position: static !important; top: auto !important; left: auto !important; right: auto !important; }
+  .selim-print-page { break-after: page; page-break-after: always; }
+  .selim-print-page:last-child { break-after: auto; page-break-after: auto; }
+  .selim-print-host .pd-head { border-radius: 0; }
   /* تذييل الطباعة من المتصفح: اسم المُعِدّ والتاريخ أسفل الصفحة.
      تصدير الـPDF بيرسم نفس التذييل على كل صفحة بنفسه في addCanvasPages. */
   .print-footer, .print-footer * { visibility: visible !important; }
@@ -2752,7 +2775,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.0";
+const APP_VERSION = "10.3";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -8484,6 +8507,1628 @@ async function exportMultiPdf({
   return payloads;
 }
 
+/* 10.1: تصدير PDF بنص حقيقي (مش صورة). بنرسم نفس مستندات التقارير في حاوية
+   مخفية ونادي طباعة المتصفح: اللي يطلع منها PDF نصه بيتحدد ويتزوم من غير
+   ما يبوظ، وحجم الملف صغير. المستخدم بيختار «حفظ كـ PDF» في نافذة الطباعة. */
+async function printPdfItems({
+  items
+}) {
+  if (!items || !items.length) throw new Error("لا توجد قوائم للتصدير");
+  const host = document.createElement("div");
+  host.className = "selim-print-host";
+  host.setAttribute("dir", "rtl");
+  host.style.cssText = "position:absolute;top:0;right:0;left:0;background:#fff;";
+  document.body.appendChild(host);
+  const root = ReactDOM.createRoot(host);
+  root.render(H("div", null, items.map((it, i) => H("div", {
+    className: "print-area selim-print-page",
+    key: i
+  }, it.element))));
+  await new Promise(r => setTimeout(r, 900));
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    document.documentElement.classList.remove("selim-printing");
+    window.removeEventListener("afterprint", cleanup);
+    try {
+      root.unmount();
+    } catch (e) {}
+    host.remove();
+  };
+  document.documentElement.classList.add("selim-printing");
+  window.addEventListener("afterprint", cleanup);
+  setTimeout(() => {
+    try {
+      window.print();
+    } catch (e) {
+      cleanup();
+      alert("تعذّر فتح الطباعة: " + e.message);
+      return;
+    }
+    setTimeout(cleanup, 1500);
+  }, 200);
+  return true;
+}
+
+/* 10.2: محرّك PDF نصي — jsPDF + خط عربي مضمّن + تشكيل (arabic-persian-reshaper)
+   وترتيب ثنائي الاتجاه (bidi-js). كل الاتنين متضمّنين في vendor/ وشغالين أوفلاين.
+   الناتج نص حقيقي: يتحدد ويتزوم من غير ما يبوظ، والحجم صغير. */
+async function loadPdfEngine() {
+  await loadScript("vendor/jspdf.umd.min.js");
+  await loadScript("vendor/arabic-reshaper.js");
+  await loadScript("vendor/bidi.min.js");
+  await loadScript("vendor/pdf-fonts.js");
+  if (!window.__selimBidi && window.bidi_js) window.__selimBidi = window.bidi_js();
+}
+function pdfVisual(str) {
+  const t = String(str == null ? "" : str);
+  if (!window.ArabicShaper) return t;
+  let shaped = t;
+  try {
+    shaped = window.ArabicShaper.convertArabic(t);
+  } catch (e) {
+    return t;
+  }
+  const bidi = window.__selimBidi;
+  if (!bidi) return shaped;
+  try {
+    return bidi.getReorderedString(shaped, bidi.getEmbeddingLevels(shaped, "rtl"));
+  } catch (e) {
+    return shaped;
+  }
+}
+const PDF_INK = [14, 42, 82];
+const PDF_SOFT = [234, 241, 251];
+const PDF_LINE = [220, 228, 236];
+const PDF_MUTED = [69, 86, 107];
+/* 10.2: لون الإجماليات الكبيرة — طوبي غامق، مميّز عن كحلي عناوين الأقسام */
+const PDF_BRICK = [172, 108, 88];
+/* 10.3: تلات مستويات بتبان بالعين من غير تفكير:
+   رقم/بند عادي = أسود هادي، إجمالي بند (فرعي) = كحلي غامق، إجمالي رئيسي = شريط طوبي */
+const PDF_TEXT = [33, 39, 47];
+const PDF_SUB = [15, 47, 92];
+const PDF_SUB_BG = [245, 227, 218];
+const PDF_SUB_LINE = [216, 170, 150];
+function pdfDocNew(orientation, fmt) {
+  const {
+    jsPDF
+  } = window.jspdf;
+  const doc = new jsPDF({
+    orientation: orientation === "landscape" ? "landscape" : "portrait",
+    unit: "mm",
+    format: fmt || "a4",
+    compress: true
+  });
+  doc.addFileToVFS("SelimNoto-Regular.ttf", window.SELIM_PDF_FONTS.regular);
+  doc.addFont("SelimNoto-Regular.ttf", "SelimNoto", "normal");
+  doc.addFileToVFS("SelimNoto-Bold.ttf", window.SELIM_PDF_FONTS.bold);
+  doc.addFont("SelimNoto-Bold.ttf", "SelimNoto", "bold");
+  doc.setFont("SelimNoto", "normal");
+  doc.setTextColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+  return doc;
+}
+function pdfShaped(str) {
+  /* jsPDF بيرمي كل اللي قبل القوس لما يلاقي ( أو [ — بنستبدلها بعلامات تنصيص
+     عربية بتطلع سليمة بنفس المحرك */
+  let t = String(str == null ? "" : str).replace(/[()\[\]]/g, " ").replace(/\//g, "-").replace(/%/g, " ٪").replace(/\s+/g, " ").trim();
+  /* 10.3: المسافة بين حرف عربي ورقم بتتاكل في bidi («نوفمبر2026») — NBSP قبل التشكيل */
+  t = t.replace(/([\u0621-\u064A])\s+(?=[0-9])/g, "$1\u00A0").replace(/([0-9])\s+(?=[\u0621-\u064A])/g, "$1\u00A0");
+  t = t.replace(/[\u2014\u2013]/g, " - ");
+  if (!window.ArabicShaper) return t;
+  try {
+    return window.ArabicShaper.convertArabic(t);
+  } catch (e) {
+    return t;
+  }
+}
+function pdfTxt(doc, txt, x, y, o) {
+  const opt = o || {};
+  doc.setFont("SelimNoto", opt.bold ? "bold" : "normal");
+  doc.setFontSize(opt.size || 9.5);
+  const c = opt.color || PDF_INK;
+  doc.setTextColor(c[0], c[1], c[2]);
+  /* jsPDF بيعمل ترتيب الاتجاه بنفسه، فبنديله النص مُشكَّل بترتيبه المنطقي */
+  doc.text(pdfShaped(txt), x, y, {
+    align: opt.align || "right",
+    baseline: "middle"
+  });
+}
+function pdfMoney(n) {
+  const v = Number(n || 0);
+  return v.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+/* 10.1: قياس نص مُشكَّل بالخط المضمّن — عشان الأسماء الطويلة تصغّر بدل ما تتقص
+   في نص الكلمة وتطلع حروف مقطوعة أو مقلوبة. */
+function pdfTextW(doc, txt, size, bold) {
+  doc.setFont("SelimNoto", bold ? "bold" : "normal");
+  doc.setFontSize(size);
+  try {
+    return doc.getTextWidth(pdfShaped(txt));
+  } catch (e) {
+    return String(txt == null ? "" : txt).length * size * 0.45;
+  }
+}
+function pdfFit(doc, txt, maxW, size, bold, minSize) {
+  const t0 = String(txt == null ? "" : txt);
+  const lo = minSize || 6.4;
+  /* 10.3: القياس على النص المُشكَّل بنفس الخط اللي بيترسم بيه */
+  const meas = (str, sz) => {
+    try {
+      doc.setFont("SelimNoto", bold ? "bold" : "normal");
+      doc.setFontSize(sz);
+      return doc.getTextWidth(pdfShaped(str));
+    } catch (e) {
+      return pdfTextW(doc, str, sz, bold);
+    }
+  };
+  let sz = size;
+  while (sz > lo && meas(t0, sz) > maxW) sz = Math.round((sz - 0.2) * 10) / 10;
+  let t = t0;
+  if (meas(t, sz) > maxW) {
+    let cut = t;
+    while (cut.length > 2 && meas(cut + "...", sz) > maxW) cut = cut.slice(0, -1).trim();
+    t = cut + "...";
+  }
+  return {
+    text: t,
+    size: sz
+  };
+}
+/* كشف أرصدة العملاء — صفحة A4 طولي، عمودين جنب بعض، نص حقيقي */
+function buildCustomersPdf({
+  groups,
+  companyName,
+  asOfLabel
+}) {
+  const doc = pdfDocNew();
+  const M = 12,
+    W = 210,
+    H = 297;
+  const right = W - M;
+  const cd = groups.customerDebt || {
+    rows: [],
+    total: 0
+  };
+  const cp = groups.customerPrepaid || {
+    rows: [],
+    total: 0
+  };
+  const rows = (cd.rows || []).slice();
+  const net = Math.round(((cd.total || 0) - (cp.total || 0)) * 100) / 100;
+  /* الترويسة */
+  doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+  doc.rect(M, M, W - 2 * M, 17, "F");
+  pdfTxt(doc, companyName || "", right - 4, M + 6.5, {
+    bold: true,
+    size: 14,
+    color: [255, 255, 255]
+  });
+  pdfTxt(doc, "كشف أرصدة العملاء", right - 4, M + 13, {
+    size: 10.5,
+    color: [214, 228, 244]
+  });
+  pdfTxt(doc, "كما في " + (asOfLabel || ""), M + 4, M + 13, {
+    size: 9,
+    color: [198, 216, 238],
+    align: "left"
+  });
+  /* كارت الإجمالي */
+  const ky = M + 21;
+  doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+  doc.rect(M, ky, W - 2 * M, 13, "F");
+  pdfTxt(doc, "أرصدة العملاء", right - 4, ky + 4.6, {
+    size: 9,
+    color: [198, 216, 238]
+  });
+  pdfTxt(doc, pdfMoney(net), right - 4, ky + 9.8, {
+    bold: true,
+    size: 15,
+    color: [255, 255, 255]
+  });
+  pdfTxt(doc, (rows.length || 0) + " حساب", M + 4, ky + 9.8, {
+    size: 9,
+    color: [198, 216, 238],
+    align: "left"
+  });
+  /* عمودين */
+  const top = ky + 19;
+  const bottom = H - 18;
+  const half = Math.ceil(rows.length / 2);
+  const rightRows = rows.slice(0, half);
+  const leftRows = rows.slice(half);
+  /* ارتفاع الصف بيتحسب عشان الجدولين يملاوا طول الصفحة (بحد أقصى 12.5مم) */
+  const maxRows = Math.max(rightRows.length, leftRows.length, 1);
+  const rowH = Math.min(12.5, (bottom - top - 8) / maxRows);
+  const nameSize = Math.max(8.5, Math.min(11.5, rowH * 0.92));
+  const numSize = Math.max(8, Math.min(11, rowH * 0.86));
+  const colRight = right,
+    colLeftEdge = 108;
+  const lColRight = 102,
+    lColLeftEdge = M;
+  const drawCol = (items, startNo, cR, cL) => {
+    let y = top;
+    /* ترتيب الأعمدة من اليمين: م، اسم الحساب، الرصيد */
+    const numX = cL + 34;
+    const nameX = cR - 9;
+    const nameW = nameX - (numX + 3);
+    /* عنوان الجدول */
+    doc.setDrawColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+    doc.setLineWidth(0.5);
+    doc.line(cL, y + 7.5, cR, y + 7.5);
+    doc.setLineWidth(0.2);
+    pdfTxt(doc, "م", cR - 2, y + 3.9, {
+      bold: true,
+      size: 8.5,
+      color: PDF_MUTED
+    });
+    pdfTxt(doc, "اسم الحساب", nameX, y + 3.9, {
+      bold: true,
+      size: 9,
+      color: PDF_INK
+    });
+    pdfTxt(doc, "الرصيد", numX, y + 3.9, {
+      bold: true,
+      size: 9,
+      color: PDF_INK
+    });
+    y += 7.5;
+    items.forEach((r, i) => {
+      if (y + rowH > bottom) return;
+      pdfTxt(doc, String(startNo + i), cR - 2, y + rowH / 2, {
+        bold: true,
+        size: Math.max(7.5, numSize - 1),
+        color: PDF_MUTED
+      });
+      const nm = String(r.name || "");
+      const fnm = pdfFit(doc, nm, nameW, nameSize, true, 8);
+      pdfTxt(doc, fnm.text, nameX, y + rowH / 2, {
+        bold: true,
+        size: fnm.size,
+        color: PDF_TEXT
+      });
+      pdfTxt(doc, pdfMoney(r.amount), numX, y + rowH / 2, {
+        bold: true,
+        size: numSize,
+        color: PDF_TEXT
+      });
+      doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+      doc.line(cL, y + rowH, cR, y + rowH);
+      y += rowH;
+    });
+    return y;
+  };
+  drawCol(rightRows, 1, colRight, colLeftEdge);
+  drawCol(leftRows, half + 1, lColRight, lColLeftEdge);
+  /* فاصل بين العمودين */
+  doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+  doc.line(105, top, 105, bottom);
+  /* الإجمالي أسفل الصفحة */
+  const ty = H - 15;
+  doc.setFillColor(PDF_BRICK[0], PDF_BRICK[1], PDF_BRICK[2]);
+  doc.rect(M, ty, W - 2 * M, 9, "F");
+  pdfTxt(doc, "إجمالي أرصدة العملاء", right - 3, ty + 4.6, {
+    bold: true,
+    size: 10,
+    color: [255, 255, 255]
+  });
+  pdfTxt(doc, pdfMoney(cd.total), M + 40, ty + 4.6, {
+    bold: true,
+    size: 11,
+    color: [255, 255, 255]
+  });
+  return doc;
+}
+window.selimBuildCustomersPdf = buildCustomersPdf;
+
+/* المركز المالي — نفس محرك الـPDF: صفحة طولي، الأصول يمين والخصوم وحقوق الملكية شمال */
+function buildBalancePdf({
+  f,
+  companyName,
+  periodLabel
+}) {
+  const doc = pdfDocNew();
+  const M = 12,
+    W = 210,
+    H = 297;
+  const right = W - M;
+  const bg = f.balanceGroups || {};
+  const eq = f.equityAccountRows || [];
+  const capital = eq.filter(r => equityBucketOf(r) === "capital");
+  const retained = eq.filter(r => equityBucketOf(r) === "retained");
+  const drawings = eq.filter(r => equityBucketOf(r) === "partners");
+  const sum = a => (a || []).reduce((x, r) => x + r.amount, 0);
+  const strip = t => String(t || "").replace(/^[أ-ي]+ً?:\s*/, "");
+  const sec = text => ({
+    t: "sec",
+    text
+  });
+  const grp = k => {
+    const g = bg[k];
+    if (!g || !(g.rows || []).length) return [];
+    return [{
+      t: "grp",
+      text: g.title
+    }, ...(g.rows || []).map(r => ({
+      t: "it",
+      name: r.name,
+      v: r.amount
+    })), {
+      t: "sub",
+      own: true,
+      text: "إجمالي " + strip(g.title),
+      v: g.total
+    }];
+  };
+  const grps = keys => keys.flatMap(k => grp(k));
+  const assetsRows = [sec("الأصول الثابتة"), ...((bg.noncurrent && (bg.noncurrent.rows || []).length) ? (bg.noncurrent.rows || []).map(r => ({
+    t: "it",
+    name: r.name,
+    v: r.amount
+  })) : [{
+    t: "it",
+    name: "لا توجد أصول ثابتة مسجّلة",
+    v: null
+  }]), {
+    t: "sub",
+    text: "إجمالي الأصول الثابتة",
+    v: f.nonCurrentAssets
+  }, sec("الأصول المتداولة"), ...grps(["treasury", "custody", "banks", "receivables", "supplierPrepaid", "inventory", "advances", "deposits", "otherDebtors"]), {
+    t: "sub",
+    text: "إجمالي الأصول المتداولة",
+    v: f.currentAssets
+  }, {
+    t: "total",
+    text: "إجمالي الأصول",
+    v: (f.nonCurrentAssets || 0) + (f.currentAssets || 0)
+  }];
+  const capSum = sum(capital);
+  const retRows = f.priorYearsRetained ? [...retained, {
+    name: "أرباح محتجزة من فترات سابقة",
+    amount: f.priorYearsRetained
+  }] : retained.length ? retained : [{
+    name: "أرباح محتجزة من سنوات سابقة",
+    amount: 0
+  }];
+  const liabRows = [sec("الخصوم"), ...grps(["suppliersPayable", "customerPrepaidLiab", "otherCreditors"]), {
+    t: "sub",
+    text: "إجمالي الخصوم",
+    v: f.totalLiab
+  }, sec("حقوق الملكية"), {
+    t: "grp",
+    text: "رأس المال"
+  }, ...capital.map(r => ({
+    t: "it",
+    name: r.name,
+    v: r.amount
+  })), {
+    t: "sub",
+    text: "إجمالي رأس المال",
+    v: capSum
+  }, {
+    t: "grp",
+    text: "أرباح محتجزة سنوات سابقة"
+  }, ...retRows.map(r => ({
+    t: "it",
+    name: r.name,
+    v: r.amount
+  })), {
+    t: "sub",
+      own: true,
+    text: "إجمالي أرباح محتجزة سنوات سابقة",
+    v: sum(retained) + (f.priorYearsRetained || 0)
+  }, ...(f.profitClosed ? [{
+    t: "note",
+    text: "ربح الفترة (" + pdfMoney(f.netProfit) + ") مقفّل على جاري الشركاء — للعلم فقط"
+  }] : [{
+    t: "it",
+    text: "أرباح الفترة الجارية (من بداية السنة)",
+    v: f.netProfit
+  }]), ...(drawings.length ? [{
+    t: "grp",
+    text: "جاري الشركاء"
+  }, ...drawings.map(r => ({
+    t: "it",
+    name: r.name,
+    v: r.amount
+  })), {
+    t: "sub",
+    text: "إجمالي جاري الشركاء",
+    v: sum(drawings)
+  }] : []), {
+    t: "sub",
+    text: "إجمالي حقوق الملكية",
+    v: f.totalEquity
+  }, {
+    t: "total",
+    text: "إجمالي الخصوم وحقوق الملكية",
+    v: (f.totalLiab || 0) + (f.totalEquity || 0)
+  }];
+  /* الترويسة */
+  doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+  doc.rect(M, M, W - 2 * M, 16, "F");
+  pdfTxt(doc, companyName || "", right - 4, M + 6, {
+    bold: true,
+    size: 13.5,
+    color: [255, 255, 255]
+  });
+  pdfTxt(doc, "المركز المالي", right - 4, M + 12.4, {
+    size: 10.5,
+    color: [214, 228, 244]
+  });
+  pdfTxt(doc, periodLabel || "", M + 4, M + 12.4, {
+    size: 9,
+    color: [198, 216, 238],
+    align: "left"
+  });
+  const top = M + 20;
+  const bottom = H - 20;
+  /* 10.2: ارتفاع صف واحد موحّد في العمودين — الفراغ الزايد يقع مرة واحدة في
+     آخر العمود قبل شريط الإجمالي، مش موزّع بين الصفوف. */
+  const maxRows = Math.max(assetsRows.length, liabRows.length, 1);
+  const rowH = Math.min(18, (bottom - top) / maxRows);
+  const bodySize = Math.max(7.2, Math.min(10.4, rowH * 1.15));
+  const numSize = Math.max(7, Math.min(10, rowH * 1.1));
+  const AR_ORD = ["أولاً", "ثانياً", "ثالثاً", "رابعاً", "خامساً", "سادساً", "سابعاً", "ثامناً", "تاسعاً", "عاشراً", "حادي عشر", "ثاني عشر", "ثالث عشر"];
+  /* 10.3: الترقيم بالترتيب المعروض فعلًا، وإجمالي مجموعة بند واحد بيتشال */
+  const tidyCol = rowsAll => {
+    let n = 0;
+    const numbered = rowsAll.map(r => {
+      /* 10.3: الترقيم بيتصفّر مع كل قسم جديد (أصول / خصوم / حقوق ملكية) */
+      if (r.t === "sec") {
+        n = 0;
+        return r;
+      }
+      if (r.t !== "grp") return r;
+      const base = String(r.text || "").replace(/^[^:]{0,14}:\s*/, "");
+      n += 1;
+      return Object.assign({}, r, {
+        text: (AR_ORD[n - 1] || n + ".") + ": " + base
+      });
+    });
+    const out = [];
+    let groupsInSec = 0,
+      itemsInSec = 0;
+    numbered.forEach(r => {
+      if (r.t === "sec") {
+        groupsInSec = 0;
+        itemsInSec = 0;
+        out.push(r);
+        return;
+      }
+      if (r.t === "grp") {
+        groupsInSec += 1;
+        out.push(r);
+        return;
+      }
+      if (r.t === "it") {
+        itemsInSec += 1;
+        out.push(r);
+        return;
+      }
+      if (r.t === "sub") {
+        const a = out[out.length - 1];
+        const sameVal = a && a.t === "it" && Math.abs(Number(a.v || 0) - Number(r.v || 0)) < 0.005;
+        /* إجمالي مجموعة بند واحد، أو إجمالي قسم كله بند واحد = تكرار بيتشال */
+        if (sameVal && (r.own || (groupsInSec <= 1 && itemsInSec <= 1))) return;
+      }
+      out.push(r);
+    });
+    return out;
+  };
+  const cRr = right,
+    cRl = 108;
+  const cLr = 102,
+    cLl = M;
+  const drawCol = (rowsAll, cR, cL, rh) => {
+    const rowH = rh || 12;
+    const bodySize = Math.max(7.2, Math.min(10.4, rowH * 1.05));
+    const numSize = Math.max(7, Math.min(10, rowH));
+    let y = top;
+    const amtX = cL + 26;
+    const nameW = cR - 2 - (cL + 28);
+    /* شريط الإجمالي بيتثبّت في آخر الصفحة، والباقي من فوق */
+    const lastRow = rowsAll.length && rowsAll[rowsAll.length - 1].t === "total" ? rowsAll[rowsAll.length - 1] : null;
+    const rows = lastRow ? rowsAll.slice(0, -1) : rowsAll;
+    rows.forEach(r => {
+      if (y + rowH > bottom + 0.5) return;
+      if (r.t === "sec") {
+        doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+        doc.rect(cL, y, cR - cL, rowH, "F");
+        const fs = pdfFit(doc, r.text, cR - cL - 4, bodySize + 0.4, true, 7.4);
+        pdfTxt(doc, fs.text, cR - 2, y + rowH / 2, {
+          bold: true,
+          size: fs.size,
+          color: [255, 255, 255]
+        });
+      } else if (r.t === "grp") {
+        doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+        doc.line(cL, y + rowH, cR, y + rowH);
+        const fg = pdfFit(doc, r.text, cR - cL - 4, bodySize, true, 7);
+        pdfTxt(doc, fg.text, cR - 2, y + rowH / 2, {
+          bold: true,
+          size: fg.size,
+          color: PDF_TEXT
+        });
+      } else if (r.t === "sub") {
+        doc.setFillColor(PDF_SUB_BG[0], PDF_SUB_BG[1], PDF_SUB_BG[2]);
+        doc.rect(cL, y, cR - cL, rowH, "F");
+        doc.setDrawColor(PDF_SUB_LINE[0], PDF_SUB_LINE[1], PDF_SUB_LINE[2]);
+        doc.setLineWidth(0.25);
+        doc.line(cL, y + 0.15, cR, y + 0.15);
+        doc.setLineWidth(0.2);
+        const fsu = pdfFit(doc, r.text, nameW, bodySize, true, 6.8);
+        pdfTxt(doc, fsu.text, cR - 2, y + rowH / 2, {
+          bold: true,
+          size: fsu.size,
+          color: PDF_SUB
+        });
+        if (r.v != null) pdfTxt(doc, pdfMoney(r.v), amtX, y + rowH / 2, {
+          bold: true,
+          size: numSize,
+          color: PDF_SUB
+        });
+      } else if (r.t === "total") {
+        doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+        doc.rect(cL, y, cR - cL, rowH, "F");
+        const ft = pdfFit(doc, r.text, nameW, bodySize + 0.3, true, 7);
+        pdfTxt(doc, ft.text, cR - 2, y + rowH / 2, {
+          bold: true,
+          size: ft.size,
+          color: [255, 255, 255]
+        });
+        pdfTxt(doc, pdfMoney(r.v), amtX, y + rowH / 2, {
+          bold: true,
+          size: numSize + 0.3,
+          color: [255, 255, 255]
+        });
+      } else if (r.t === "note") {
+        const fn = pdfFit(doc, r.text, cR - cL - 4, bodySize - 1, false, 6.4);
+        pdfTxt(doc, fn.text, cR - 2, y + rowH / 2, {
+          size: fn.size,
+          color: PDF_MUTED
+        });
+      } else {
+        const nm = r.name || r.text || "";
+        const fi = pdfFit(doc, nm, nameW, bodySize, true, 6.4);
+        pdfTxt(doc, fi.text, cR - 2, y + rowH / 2, {
+          bold: true,
+          size: fi.size,
+          color: PDF_TEXT
+        });
+        if (r.v != null) pdfTxt(doc, pdfMoney(r.v), amtX, y + rowH / 2, {
+          bold: true,
+          size: numSize,
+          color: PDF_TEXT
+        });
+        doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+        doc.line(cL, y + rowH, cR, y + rowH);
+      }
+      y += rowH;
+    });
+    if (lastRow) {
+      const ty = y;
+      doc.setFillColor(PDF_BRICK[0], PDF_BRICK[1], PDF_BRICK[2]);
+      doc.rect(cL, ty, cR - cL, rowH, "F");
+      const ft = pdfFit(doc, lastRow.text, nameW, bodySize + 0.3, true, 7);
+      pdfTxt(doc, ft.text, cR - 2, ty + rowH / 2, {
+        bold: true,
+        size: ft.size,
+        color: [255, 255, 255]
+      });
+      pdfTxt(doc, pdfMoney(lastRow.v), amtX, ty + rowH / 2, {
+        bold: true,
+        size: numSize + 0.3,
+        color: [255, 255, 255]
+      });
+      y += rowH;
+    }
+    return y;
+  };
+  const colA = tidyCol(assetsRows),
+    colB = tidyCol(liabRows);
+  /* 10.3: العمود الأقصر بياخد صف أطول شوية عشان العمودين يقربوا من بعض في الطول،
+     والإجماليات بتطلع تحت المحتوى على طول والفراغ يقع في آخر الورقة */
+  const baseH = 11;
+  const targetH = Math.min(bottom - top, Math.max(colA.length, colB.length) * baseH * 1.12);
+  const rowHA = Math.max(9, Math.min(20, targetH / Math.max(colA.length, 1)));
+  const rowHB = Math.max(9, Math.min(20, targetH / Math.max(colB.length, 1)));
+  const endA = drawCol(colA, cRr, cRl, rowHA);
+  const endB = drawCol(colB, cLr, cLl, rowHB);
+  const contentEnd = Math.max(endA, endB);
+  doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+  doc.line(105, top, 105, bottom);
+  const diff = f.balanceDiff || 0;
+  const footY = Math.min(H - 16, contentEnd + 8);
+  doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+  doc.setLineWidth(0.2);
+  doc.line(M, footY, right, footY);
+  if (Math.abs(diff) < 0.5) {
+    pdfTxt(doc, "الميزانية متوازنة", right - 3, footY + 4.5, {
+      bold: true,
+      size: 9.5,
+      color: PDF_SUB
+    });
+  } else {
+    pdfTxt(doc, "فرق الميزانية — محتاج مراجعة", right - 3, footY + 4.5, {
+      bold: true,
+      size: 9.5,
+      color: [180, 71, 44]
+    });
+    pdfTxt(doc, pdfMoney(diff), M + 40, footY + 4.5, {
+      bold: true,
+      size: 9.5,
+      color: [180, 71, 44]
+    });
+  }
+  return doc;
+}
+window.selimBuildBalancePdf = buildBalancePdf;
+
+/* 10.2: مولّد التقارير الجدولية — نفس محرك jsPDF. ترويسة، كروت، جدول بأعمدة
+   من اليمين لليسار، وتقسيم على صفحات. كل تقرير بيبعت صفوفه بس. */
+function pdfTableReport(opts) {
+  const o = opts || {};
+  /* 10.3: تقرير صفوفه قليلة يبقى طولي مهما طلب صاحبه — مفيش ورقة أفقي نصها أبيض */
+  const rowsIn = o.rows || [];
+  const shortT = rowsIn.length + (o.grand ? 1 : 0) <= 9;
+  /* 10.3: تقرير قصير بأعمدة كتير (زي دخل الفروع) بيطلع A5 أفقي: عرض كفاية وطول قصير */
+  const wideShort = shortT && (o.columns || []).length > 6;
+  const land = (!!o.landscape && !shortT) || wideShort;
+  const doc = o.doc || pdfDocNew(land ? "landscape" : "portrait", shortT ? "a5" : "a4");
+  if (o.doc && o.appendPage) {
+    if (land) doc.addPage("a4", "landscape");
+    else if (shortT) doc.addPage("a5", "portrait");
+    else doc.addPage("a4", "portrait");
+  }
+  const W = wideShort ? 210 : shortT ? 148 : land ? 297 : 210;
+  const H = wideShort ? 148 : shortT ? 210 : land ? 210 : 297;
+  const M = 12;
+  const right = W - M;
+  /* 10.3: في التقارير القصيرة عمود الملاحظة بياخد عرض على الفاضي ونصه بيتقص —
+     بنشيله من الورق (الملاحظات فضلها في الشاشة) */
+  const cols = (o.columns || []).filter(c => !(shortT && c.key === "note"));
+  const rows = o.rows || [];
+  /* التقارير القصيرة بتتمدّد لحد ما تملأ الصفحة، والطويلة تفضل ٨مم وتتقسم صفحات */
+  const rowCount0 = rows.length + (o.grand ? 1 : 0);
+  const avail0 = H - 14 - (M + 17 + 4 + ((o.kpis || []).length ? 19 : 0) + 8);
+  const shortTable = shortT;
+  const rowH = o.rowH || (wideShort ? Math.min(16, avail0 / Math.max(rowCount0, 1)) : shortTable ? 15 : Math.min(13, Math.max(5.5, (avail0 - 1.5) / Math.max(rowCount0, 1))));
+  const headH = 8;
+  const totalW = right - M;
+  const fixedW = cols.reduce((s2, c) => s2 + (c.w || 0), 0);
+  const flexCount = cols.filter(c => !c.w).length || 1;
+  const scaleW = Math.min(1, (totalW - 10) / Math.max(fixedW + 10, 1));
+  const flexW = Math.max(16, (totalW - fixedW * scaleW) / flexCount);
+  let xc = right;
+  const pos = cols.map(c => {
+    const w = c.w ? c.w * scaleW : flexW;
+    const p = {
+      xr: xc,
+      xl: xc - w,
+      w
+    };
+    xc -= w;
+    return p;
+  });
+  const colX = (i, align) => {
+    const p = pos[i];
+    if (align === "left") return p.xl + 2;
+    if (align === "center") return (p.xl + p.xr) / 2;
+    return p.xr - 2;
+  };
+  const kpis = o.kpis || [];
+  const bottom = H - 14;
+  const drawTop = first => {
+    doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+    doc.rect(M, M, totalW, first ? 17 : 12, "F");
+    pdfTxt(doc, o.companyName || "", right - 4, M + (first ? 6.5 : 5), {
+      bold: true,
+      size: first ? 13.5 : 10.5,
+      color: [255, 255, 255]
+    });
+    pdfTxt(doc, o.title || "", right - 4, M + (first ? 13 : 10), {
+      size: first ? 10.5 : 8.6,
+      color: [214, 228, 244]
+    });
+    if (o.subtitle) {
+      const fsb = pdfFit(doc, o.subtitle, totalW * 0.55, first ? 9 : 8.2, false, 6.6);
+      pdfTxt(doc, fsb.text, M + 4, M + (first ? 13 : 10), {
+      size: fsb.size,
+      color: [198, 216, 238],
+      align: "left"
+    });
+    }
+    let y = M + (first ? 17 : 12) + 4;
+    if (first && kpis.length) {
+      const n = kpis.length;
+      const gap = 3;
+      const bw = (totalW - gap * (n - 1)) / n;
+      kpis.forEach((k, i) => {
+        const bx = right - i * (bw + gap) - bw;
+        doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+        doc.setLineWidth(0.2);
+        doc.rect(bx, y, bw, 15, "S");
+        pdfTxt(doc, k.label || "", bx + bw - 3, y + 4.4, {
+          size: 8,
+          color: PDF_MUTED
+        });
+        pdfTxt(doc, String(k.value == null ? "" : k.value), bx + bw - 3, y + 9.6, {
+          bold: true,
+          size: 11,
+          color: PDF_INK
+        });
+        if (k.sub) pdfTxt(doc, k.sub, bx + bw - 3, y + 13.4, {
+          size: 7.2,
+          color: PDF_MUTED
+        });
+      });
+      y += 19;
+    }
+    return y;
+  };
+  const drawThead = y => {
+    /* 10.3: الورقة بيضاء بالكامل — رأس الجدول خط كحلي تحت النص، من غير تعبئة */
+    doc.setDrawColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+    doc.setLineWidth(0.5);
+    doc.line(M, y + headH, right, y + headH);
+    doc.setLineWidth(0.2);
+    cols.forEach((c, i) => {
+      const fh = pdfFit(doc, c.label || "", pos[i].w - 3, shortTable ? 7 : 8.6, true, 5.4);
+      pdfTxt(doc, fh.text, colX(i, c.align || "right"), y + headH / 2, {
+        bold: true,
+        size: fh.size,
+        color: PDF_INK,
+        align: c.align || "right"
+      });
+    });
+    return y + headH;
+  };
+  let y = drawThead(drawTop(true));
+  if (shortTable || wideShort) {
+    /* البلوك بيتوسّط رأسيًا: الفراغ فوق وتحت بالتساوي بدل ما يبان فاضي تحت */
+    const blockH0 = rows.length * rowH + (o.grand ? rowH : 0);
+    const gap0 = bottom - y - blockH0;
+    if (gap0 > 4) y += Math.min(gap0 / 2, 10);
+  }
+  const newPage = () => {
+    doc.addPage();
+    y = drawThead(drawTop(false));
+  };
+  const cellFont = Math.max(5.8, Math.min(wideShort ? 7.6 : shortTable ? 8.4 : 9.4, rowH * (shortTable ? 0.58 : 1.12)));
+  const drawCells = (r, navy, tint) => {
+    const isGrand = r.k === "grand" || r.hi;
+    if (isGrand) {
+      doc.setFillColor(PDF_BRICK[0], PDF_BRICK[1], PDF_BRICK[2]);
+      doc.rect(M, y, totalW, rowH, "F");
+    } else if (navy) {
+      doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+      doc.rect(M, y, totalW, rowH, "F");
+    } else if (r.k === "tot") {
+      /* 10.3: الإجمالي الفرعي بقى ليه خلفية طوبي فاتح جدًا ونص كحلي غامق */
+      doc.setFillColor(PDF_SUB_BG[0], PDF_SUB_BG[1], PDF_SUB_BG[2]);
+      doc.rect(M, y, totalW, rowH, "F");
+      doc.setDrawColor(PDF_SUB_LINE[0], PDF_SUB_LINE[1], PDF_SUB_LINE[2]);
+      doc.setLineWidth(0.25);
+      doc.line(M, y + 0.15, right, y + 0.15);
+      doc.setLineWidth(0.2);
+    }
+    const col0 = isGrand || navy ? [255, 255, 255] : r.k === "tot" ? PDF_SUB : PDF_TEXT;
+    let firstNum = cols.findIndex(c => c.kind === "num" || c.kind === "pct");
+    if (firstNum < 0) firstNum = cols.length;
+    cols.forEach((c, i) => {
+      const cells = r.cells || {};
+      let val = cells[c.key];
+      if (val == null || val === "") return;
+      val = String(val);
+      const ax = colX(i, c.align || (c.kind === "idx" ? "right" : "right"));
+      const isTxt = c.kind === "txt";
+      const maxW = pos[i].w - (isTxt ? 6 : 3);
+      const baseFont = isTxt ? cellFont * 0.94 : cellFont;
+      const f = pdfFit(doc, val, maxW, baseFont, isGrand || navy || r.k === "tot", isTxt ? 5.2 : wideShort ? 5.2 : 6.4);
+      /* 10.3: الأحمر على الأرقام بس، مش على اسم البند */
+      const isNumCell = c.kind === "num" || c.kind === "pct";
+      const col = !isGrand && !navy && r.neg && isNumCell ? [180, 71, 44] : col0;
+      pdfTxt(doc, f.text, ax, y + rowH / 2, {
+        bold: isGrand || navy || r.k === "tot" || String(val).length <= 34,
+        size: f.size,
+        color: col,
+        align: c.align || "right"
+      });
+    });
+  };
+  /* 10.3: لو الجدول لسه محتاج أكتر من صفحة، بيتقسم بالتساوي مش ١٧ و٣ */
+  const rowsNeededH = rows.length * rowH + (o.grand ? rowH : 0);
+  const pagesNeeded = Math.max(1, Math.ceil(rowsNeededH / Math.max(1, bottom - (M + 21 + ((o.kpis || []).length ? 19 : 0) + 8))));
+  const rowsPerPage = pagesNeeded > 1 ? Math.ceil(rows.length / pagesNeeded) : 0;
+  let drawnOnPage = 0;
+  rows.forEach((r, rowIdx) => {
+    const kind = r.k || "it";
+    if (rowsPerPage && drawnOnPage >= rowsPerPage && rowIdx < rows.length) {
+      newPage();
+      drawnOnPage = 0;
+    }
+    drawnOnPage += 1;
+    /* صفوف الملاحظات: نص طويل بيتلفّ على كام سطر بارتفاع متغيّر */
+    if (kind === "note") {
+      const maxW = totalW - 10;
+      const words = String(r.text || "").split(" ");
+      const lines = [];
+      let cur = "";
+      words.forEach(w => {
+        const t = cur ? cur + " " + w : w;
+        if (pdfTextW(doc, t, 8, false) > maxW && cur) {
+          lines.push(cur);
+          cur = w;
+        } else {
+          cur = t;
+        }
+      });
+      if (cur) lines.push(cur);
+      const h = Math.max(6, lines.length * 4.6 + 2);
+      if (y + h > bottom) newPage();
+      lines.forEach((ln, li) => pdfTxt(doc, ln, right - 3, y + 2.6 + li * 4.6, {
+        size: 8,
+        color: PDF_INK
+      }));
+      y += h;
+      return;
+    }
+    if (y + rowH > bottom) newPage();
+    /* عنوان قسم مايتسابش لوحده في آخر الصفحة */
+    if (kind === "sec" && y + rowH * 2.6 > bottom) newPage();
+    if (kind === "sec") {
+      doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
+      doc.rect(M, y, totalW, rowH, "F");
+      const f = pdfFit(doc, r.label || r.text || "", totalW - 6, Math.min(shortTable ? 12.5 : 10, rowH * 1.2), true, 7.4);
+      pdfTxt(doc, f.text, right - 3, y + rowH / 2, {
+        bold: true,
+        size: f.size,
+        color: [255, 255, 255]
+      });
+    } else if (kind === "tot" || kind === "grand") {
+      drawCells(r, kind === "grand" || r.hi, true);
+    } else {
+      drawCells(r, false, r.tint);
+      doc.setDrawColor(PDF_LINE[0], PDF_LINE[1], PDF_LINE[2]);
+      doc.line(M, y + rowH, right, y + rowH);
+    }
+    y += rowH;
+  });
+  if (o.grand) {
+    if (y + rowH > bottom) newPage();
+    drawCells(o.grand, true, true);
+    y += rowH;
+  }
+  const total = doc.getNumberOfPages();
+  for (let p2 = 1; p2 <= total; p2++) {
+    doc.setPage(p2);
+    pdfTxt(doc, "صفحة " + p2 + " من " + total, right - 4, H - 7, {
+      size: 8,
+      color: PDF_MUTED
+    });
+    if (o.footNote) pdfTxt(doc, o.footNote, M + 4, H - 7, {
+      size: 8,
+      color: PDF_MUTED,
+      align: "left"
+    });
+  }
+  return doc;
+}
+/* قائمة الدخل — نفس صفوف مستند الطباعة بس مرسومة بالكود */
+function buildIncomePdf({
+  f,
+  title,
+  periodLabel,
+  sourceLabel,
+  companyName,
+  partners,
+  doc,
+  appendPage
+}) {
+  const ns = f.netSales || 0;
+  const pctOf = v => ns ? (v / ns * 100).toFixed(1) + "%" : "";
+  const rows = [];
+  const sec = label => rows.push({
+    k: "sec",
+    label
+  });
+  const item = (label, val, showPct, idx) => rows.push({
+    k: "it",
+    neg: val < 0,
+    cells: {
+      idx: idx || "",
+      label,
+      val: pdfMoney(val),
+      pct: showPct ? pctOf(val) : ""
+    }
+  });
+  const tot = (label, val, hi) => rows.push({
+    k: hi ? "grand" : "tot",
+    cells: {
+      label,
+      val: pdfMoney(val),
+      pct: pctOf(val)
+    }
+  });
+  sec("الإيرادات");
+  item("إجمالي المبيعات", f.grossSales, true, "1");
+  item("(−) مردودات المبيعات", -Math.abs(f.salesReturns || 0), true, "2");
+  item("(−) خصومات مسموح بها", -Math.abs(f.salesDiscounts || 0), true, "3");
+  tot("صافي المبيعات", f.netSales);
+  sec("تكلفة البضاعة المباعة");
+  item("مخزون بداية الفترة", f.openInv, false, "");
+  item("(+) المشتريات", f.purchases, false, "");
+  item("(−) مخزون آخر الفترة", -Math.abs(f.closingInventory || 0), false, "");
+  tot("إجمالي تكلفة البضاعة المباعة", f.cogs);
+  tot("إجمالي الربح", f.grossProfit, true);
+  sec("المصروفات التشغيلية");
+  (f.opexRows || []).forEach((r, i) => item(r.name, r.amount, true, String(i + 1)));
+  tot("إجمالي المصروفات", f.opex);
+  tot("صافي الربح التشغيلي", f.operatingProfit, true);
+  if ((f.otherIncomeRows || []).length || f.otherExpense || f.tax) {
+    sec("بنود أخرى");
+    (f.otherIncomeRows || []).forEach((r, i) => item(r.name, r.amount, false, String(i + 1)));
+    if (f.otherExpense) item("مصروفات أخرى", -Math.abs(f.otherExpense), false, "");
+    if (f.tax) item("ضريبة الدخل", -Math.abs(f.tax), false, "");
+  }
+  if (partners && partners.length) {
+    sec("توزيع الأرباح على الشركاء");
+    partners.forEach((p2, i) => item(p2.name, f.netProfit * p2.pct, false, String(i + 1)));
+    tot("إجمالي الموزّع على الشركاء", (partners || []).reduce((s2, p2) => s2 + f.netProfit * p2.pct, 0));
+  }
+  return pdfTableReport({
+    doc,
+    appendPage,
+    companyName,
+    title: title || "قائمة الدخل",
+    subtitle: [periodLabel, sourceLabel].filter(Boolean).join(" — "),
+    kpis: [{
+      label: "صافي المبيعات",
+      value: pdfMoney(f.netSales),
+      sub: "إجمالي المبيعات " + pdfMoney(f.grossSales)
+    }, {
+      label: "إجمالي الربح",
+      value: pdfMoney(f.grossProfit),
+      sub: pctOf(f.grossProfit) + " من صافي المبيعات"
+    }, {
+      label: "الربح التشغيلي",
+      value: pdfMoney(f.operatingProfit),
+      sub: pctOf(f.operatingProfit) + " من صافي المبيعات"
+    }, {
+      label: "صافي الربح",
+      value: pdfMoney(f.netProfit),
+      sub: pctOf(f.netProfit) + " من صافي المبيعات"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "label",
+      label: "البيان",
+      kind: "txt"
+    }, {
+      key: "val",
+      label: "القيمة ج.م",
+      w: 34,
+      kind: "num"
+    }, {
+      key: "pct",
+      label: "النسبة",
+      w: 20,
+      kind: "pct"
+    }],
+    grand: {
+      k: "grand",
+      cells: {
+        label: "صافي الربح",
+        val: pdfMoney(f.netProfit),
+        pct: pctOf(f.netProfit)
+      }
+    },
+    rows
+  });
+}
+
+/* لوحة القيادة — نفس جدول الأداء الشهري مرسوم بالكود */
+function buildHomePdf({
+  company,
+  year,
+  monthly,
+  activeMonths,
+  annual,
+  notes,
+  recs,
+  doc,
+  appendPage
+}) {
+  const pct = v => (v * 100).toFixed(1) + "%";
+  const rows = [];
+  (monthly || []).forEach(m => {
+    if (m.empty) return;
+    rows.push({
+      k: "it",
+      neg: m.netProfit < 0,
+      cells: {
+        month: m.name,
+        gross: pdfMoney(m.grossSales),
+        net: pdfMoney(m.netSales),
+        gp: pdfMoney(m.grossProfit),
+        gmp: pct(m.grossMargin || 0),
+        opex: pdfMoney(m.opex),
+        op: pdfMoney(m.operatingProfit),
+        np: pdfMoney(m.netProfit),
+        nmp: pct(m.netMargin || 0),
+        pur: pdfMoney(m.purchases)
+      }
+    });
+  });
+  rows.push({
+    k: "grand",
+    cells: {
+      month: "الإجمالي",
+      gross: pdfMoney(annual.grossSales),
+      net: pdfMoney(annual.netSales),
+      gp: pdfMoney(annual.grossProfit),
+      gmp: pct(annual.grossMargin || 0),
+      opex: pdfMoney(annual.opex),
+      op: pdfMoney(annual.operatingProfit),
+      np: pdfMoney(annual.netProfit),
+      nmp: pct(annual.netMargin || 0),
+      pur: pdfMoney(annual.purchases)
+    }
+  });
+  if ((notes || []).length) {
+    rows.push({
+      k: "sec",
+      label: "ملاحظات على الأداء الشهري"
+    });
+    notes.forEach(n => rows.push({
+      k: "note",
+      text: typeof n === "string" ? n : n.text
+    }));
+  }
+  if ((recs || []).length) {
+    rows.push({
+      k: "sec",
+      label: "التوصيات"
+    });
+    recs.forEach(t => rows.push({
+      k: "note",
+      text: typeof t === "string" ? t : String(t)
+    }));
+  }
+  /* لوحة القيادة صفحة واحدة: بنحسب ارتفاع الصف عشان كل حاجة تدخل في ورقة واحدة */
+  const rowCount = (monthly || []).filter(m => !m.empty).length + 1 + ((notes || []).length ? 1 : 0) + ((recs || []).length ? 1 : 0) + (notes || []).length + (recs || []).length;
+  const availH = 210 - 14 - (12 + 17 + 4 + 19 + 8);
+  const fitRowH = Math.max(5.4, Math.min(8, availH / Math.max(rowCount, 1)));
+  return pdfTableReport({
+    doc,
+    appendPage,
+    rowH: fitRowH,
+    landscape: true,
+    companyName: (company && (company.legalName || company.name)) || "",
+    title: "لوحة القيادة — الأداء الشهري " + year,
+    subtitle: "الفترة: " + (activeMonths && activeMonths.length ? activeMonths[0].name + " – " + activeMonths[activeMonths.length - 1].name + " " + year + " · " + activeMonths.length + " شهر" : year),
+    kpis: [{
+      label: "صافي المبيعات",
+      value: pdfMoney(annual.netSales),
+      sub: (activeMonths || []).length + " شهر"
+    }, {
+      label: "إجمالي الربح",
+      value: pdfMoney(annual.grossProfit),
+      sub: "هامش " + pct(annual.grossMargin || 0)
+    }, {
+      label: "المصروفات",
+      value: pdfMoney(annual.opex),
+      sub: annual.netSales ? pct(annual.opex / annual.netSales) + " من المبيعات" : ""
+    }, {
+      label: "صافي الربح",
+      value: pdfMoney(annual.netProfit),
+      sub: "هامش " + pct(annual.netMargin || 0)
+    }],
+    columns: [{
+      key: "month",
+      label: "الشهر",
+      w: 24,
+      kind: "txt"
+    }, {
+      key: "gross",
+      label: "المبيعات",
+      kind: "num"
+    }, {
+      key: "net",
+      label: "صافي المبيعات",
+      kind: "num"
+    }, {
+      key: "gp",
+      label: "إجمالي الربح",
+      kind: "num"
+    }, {
+      key: "gmp",
+      label: "هامش الإجمالي",
+      w: 21,
+      kind: "pct"
+    }, {
+      key: "opex",
+      label: "المصروفات",
+      kind: "num"
+    }, {
+      key: "op",
+      label: "ربح التشغيل",
+      kind: "num"
+    }, {
+      key: "np",
+      label: "صافي الربح",
+      kind: "num"
+    }, {
+      key: "nmp",
+      label: "هامش الصافي",
+      w: 21,
+      kind: "pct"
+    }, {
+      key: "pur",
+      label: "المشتريات",
+      kind: "num"
+    }],
+    rows
+  });
+}
+window.selimBuildHomePdf = buildHomePdf;
+
+/* ===== 10.2: تقارير الجداول النصية ===== */
+const pdfPct = v => (v == null || isNaN(v) ? "" : (v * 100).toFixed(1) + "%");
+
+function buildDebtorsTopPdf({
+  report,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const rows = (report.rows || []).map((r, i) => ({
+    k: "it",
+    cells: {
+      idx: String(i + 1),
+      name: r.name,
+      debt: pdfMoney(r.debt),
+      pct: pdfPct(r.pctOfTotal),
+      note: r.note || ""
+    }
+  }));
+  return pdfTableReport({
+    doc,
+    appendPage,
+    landscape: true,
+    companyName,
+    title: "أكبر العملاء مديونية " + year,
+    subtitle: "كما في " + (report.asOfLabel || "") + " · " + (report.rows || []).length + " عميل",
+    kpis: [{
+      label: "إجمالي مديونية العملاء",
+      value: pdfMoney(report.totalDebtAll),
+      sub: "كل العملاء"
+    }, {
+      label: "أكبر " + (report.rows || []).length + " عميل",
+      value: pdfMoney(report.totals ? report.totals.debt : 0),
+      sub: "نسبتهم " + pdfPct(report.totals ? report.totals.pctOfTotal : 0) + " من الإجمالي"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "العميل",
+      w: 58,
+      kind: "txt"
+    }, {
+      key: "debt",
+      label: "المديونية ج.م",
+      w: 32,
+      kind: "num"
+    }, {
+      key: "pct",
+      label: "النسبة من الإجمالي",
+      w: 30,
+      kind: "pct"
+    }, {
+      key: "note",
+      label: "الملاحظة",
+      kind: "txt"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "إجمالي أكبر " + (report.rows || []).length + " عميل",
+        debt: pdfMoney(report.totals ? report.totals.debt : 0),
+        pct: pdfPct(report.totals ? report.totals.pctOfTotal : 0)
+      }
+    }
+  });
+}
+
+function buildDebtorsComparePdf({
+  cmp,
+  companyName,
+  doc,
+  appendPage
+}) {
+  const rows = (cmp.rows || []).map((r, i) => ({
+    k: "it",
+    neg: r.diff < 0,
+    cells: {
+      idx: String(i + 1),
+      name: r.name,
+      a: pdfMoney(r.debtA),
+      b: pdfMoney(r.debtB),
+      diff: pdfMoney(r.diff),
+      chg: r.pctChange == null ? "جديد" : pdfPct(r.pctChange),
+      note: r.note || ""
+    }
+  }));
+  const t = cmp.totals || {};
+  return pdfTableReport({
+    doc,
+    appendPage,
+    landscape: true,
+    companyName,
+    title: "مقارنة أكبر العملاء مديونية",
+    subtitle: (cmp.labelA || "") + " مقابل " + (cmp.labelB || ""),
+    kpis: [{
+      label: "مديونية " + (cmp.labelA || ""),
+      value: pdfMoney(cmp.totalA),
+      sub: "كل العملاء"
+    }, {
+      label: "مديونية " + (cmp.labelB || ""),
+      value: pdfMoney(cmp.totalB),
+      sub: "كل العملاء"
+    }, {
+      label: "فرق أكبر " + (cmp.rows || []).length + " عميل",
+      value: pdfMoney(t.diff || 0),
+      sub: "بين الفترتين"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "العميل",
+      w: 58,
+      kind: "txt"
+    }, {
+      key: "a",
+      label: cmp.labelA || "الفترة الأولى",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "b",
+      label: cmp.labelB || "الفترة الثانية",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "diff",
+      label: "الفرق",
+      w: 28,
+      kind: "num"
+    }, {
+      key: "chg",
+      label: "التغير",
+      w: 22,
+      kind: "pct"
+    }, {
+      key: "note",
+      label: "الحالة",
+      kind: "txt"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "إجمالي المديونية",
+        a: pdfMoney(cmp.totalA),
+        b: pdfMoney(cmp.totalB),
+        diff: pdfMoney((cmp.totals || {}).diff || 0),
+        chg: ""
+      }
+    }
+  });
+}
+
+function buildExpenseReviewPdf({
+  rep,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const rows = (rep.rows || []).map((r, i) => ({
+    k: "it",
+    cells: {
+      idx: String(i + 1),
+      name: r.name,
+      total: pdfMoney(r.total),
+      pctSales: pdfPct(r.pctOfSales),
+      pctExp: pdfPct(r.pctOfExpense),
+      trend: r.trendPct == null ? "—" : Math.abs(r.trendPct) < 0.005 ? "مطابق" : (r.trendPct > 0 ? "+" : "") + pdfPct(r.trendPct),
+      note: r.note || ""
+    }
+  }));
+  return pdfTableReport({
+    doc,
+    appendPage,
+    landscape: true,
+    companyName,
+    title: "مقارنة المصروفات بالمبيعات " + year,
+    subtitle: rep.yearLabel || "",
+    kpis: [{
+      label: "إجمالي المبيعات",
+      value: pdfMoney(rep.totalSales),
+      sub: rep.monthCount + " شهر"
+    }, {
+      label: "إجمالي المصروفات",
+      value: pdfMoney(rep.totalExpense),
+      sub: ""
+    }, {
+      label: "نسبة المصروفات",
+      value: pdfPct(rep.overallRatio),
+      sub: "من المبيعات"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "بند المصروف",
+      w: 54,
+      kind: "txt"
+    }, {
+      key: "total",
+      label: "إجمالي السنة",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "pctSales",
+      label: "من المبيعات",
+      w: 24,
+      kind: "pct"
+    }, {
+      key: "pctExp",
+      label: "من المصروفات",
+      w: 26,
+      kind: "pct"
+    }, {
+      key: "trend",
+      label: "مقابل المتوسط",
+      w: 28,
+      kind: "pct"
+    }, {
+      key: "note",
+      label: "الملاحظة",
+      kind: "txt"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "إجمالي المصروفات",
+        total: pdfMoney(rep.totalExpense),
+        pctSales: pdfPct(rep.overallRatio),
+        pctExp: "100.0%",
+        trend: ""
+      }
+    }
+  });
+}
+
+function buildBranchIncomePdf({
+  rep,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const rows = (rep.branches || []).map((b, i) => ({
+    k: "it",
+    neg: b.netProfit < 0,
+    cells: {
+      idx: String(i + 1),
+      name: b.name,
+      rev: pdfMoney(b.revenue),
+      net: pdfMoney(b.netSales),
+      cogs: pdfMoney(b.cogs),
+      gp: pdfMoney(b.grossProfit),
+      gm: pdfPct(b.grossMargin),
+      opex: pdfMoney(b.opexTotal),
+      np: pdfMoney(b.netProfit),
+      nm: pdfPct(b.netMargin)
+    }
+  }));
+  const tot = (k2, f2) => (rep.branches || []).reduce((s2, b) => s2 + (b[k2] || 0), 0);
+  const tNet = tot("netSales"),
+    tGP = tot("grossProfit"),
+    tNP = tot("netProfit");
+  rows.push({
+    k: "grand",
+    cells: {
+      name: "الإجمالي",
+      rev: pdfMoney(tot("revenue")),
+      net: pdfMoney(tNet),
+      cogs: pdfMoney(tot("cogs")),
+      gp: pdfMoney(tGP),
+      gm: pdfPct(tNet ? tGP / tNet : 0),
+      opex: pdfMoney(tot("opexTotal")),
+      np: pdfMoney(tNP),
+      nm: pdfPct(tNet ? tNP / tNet : 0)
+    }
+  });
+  return pdfTableReport({
+    doc,
+    appendPage,
+    landscape: true,
+    companyName,
+    title: "قائمة الدخل حسب الفرع " + year,
+    subtitle: rep.yearLabel || "",
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "الفرع",
+      w: 36,
+      kind: "txt"
+    }, {
+      key: "rev",
+      label: "المبيعات",
+      kind: "num"
+    }, {
+      key: "net",
+      label: "صافي المبيعات",
+      kind: "num"
+    }, {
+      key: "cogs",
+      label: "تكلفة المبيعات",
+      kind: "num"
+    }, {
+      key: "gp",
+      label: "إجمالي الربح",
+      kind: "num"
+    }, {
+      key: "gm",
+      label: "هامش الإجمالي",
+      w: 24,
+      kind: "pct"
+    }, {
+      key: "opex",
+      label: "المصروفات",
+      kind: "num"
+    }, {
+      key: "np",
+      label: "صافي الربح",
+      kind: "num"
+    }, {
+      key: "nm",
+      label: "هامش الصافي",
+      w: 24,
+      kind: "pct"
+    }],
+    rows
+  });
+}
+
+function buildTrialPdf({
+  rows: tRows,
+  companyName,
+  periodLabel,
+  doc,
+  appendPage
+}) {
+  const list = (tRows || []).filter(r => (r.debit || 0) !== 0 || (r.credit || 0) !== 0).slice().sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), undefined, {
+    numeric: true
+  }));
+  const rows = list.map((r, i) => ({
+    k: "it",
+    cells: {
+      idx: String(i + 1),
+      code: r.code || "",
+      name: r.name || "",
+      debit: (r.debit || 0) ? pdfMoney(r.debit) : "",
+      credit: (r.credit || 0) ? pdfMoney(r.credit) : "",
+      nd: (r.netDebit || 0) ? pdfMoney(r.netDebit) : "",
+      nc: (r.netCredit || 0) ? pdfMoney(r.netCredit) : ""
+    }
+  }));
+  const td = list.reduce((s2, r) => s2 + (r.debit || 0), 0);
+  const tc = list.reduce((s2, r) => s2 + (r.credit || 0), 0);
+  rows.push({
+    k: "grand",
+    cells: {
+      name: "الإجمالي",
+      debit: pdfMoney(td),
+      credit: pdfMoney(tc),
+      nd: pdfMoney(td - tc > 0 ? td - tc : 0),
+      nc: pdfMoney(tc - td > 0 ? tc - td : 0)
+    }
+  });
+  return pdfTableReport({
+    doc,
+    appendPage,
+    landscape: true,
+    companyName,
+    title: "ميزان المراجعة",
+    subtitle: periodLabel || "",
+    kpis: [{
+      label: "عدد الحسابات",
+      value: String(list.length),
+      sub: ""
+    }, {
+      label: "إجمالي المدين",
+      value: pdfMoney(td),
+      sub: ""
+    }, {
+      label: "إجمالي الدائن",
+      value: pdfMoney(tc),
+      sub: ""
+    }, {
+      label: "الفرق",
+      value: pdfMoney(Math.abs(td - tc)),
+      sub: Math.abs(td - tc) < 0.5 ? "متوازن" : "غير متوازن"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "اسم الحساب",
+      kind: "txt"
+    }, {
+      key: "code",
+      label: "الكود",
+      w: 24,
+      kind: "txt"
+    }, {
+      key: "debit",
+      label: "مدين",
+      kind: "num"
+    }, {
+      key: "credit",
+      label: "دائن",
+      kind: "num"
+    }, {
+      key: "nd",
+      label: "صافي مدين",
+      kind: "num"
+    }, {
+      key: "nc",
+      label: "صافي دائن",
+      kind: "num"
+    }],
+    rows
+  });
+}
+window.selimBuildDebtorsTopPdf = buildDebtorsTopPdf;
+window.selimBuildDebtorsComparePdf = buildDebtorsComparePdf;
+window.selimBuildExpenseReviewPdf = buildExpenseReviewPdf;
+window.selimBuildBranchIncomePdf = buildBranchIncomePdf;
+window.selimBuildTrialPdf = buildTrialPdf;
+window.selimBuildIncomePdf = buildIncomePdf;
+window.selimPdfTableReport = pdfTableReport;
+
+
 /* 8.26: ترقيم صفحات المركز المالي بعمودين مستقلين.
    الأصول في عمود والخصوم وحقوق الملكية في عمود تاني، وصفوفهم مش على نفس
    الارتفاعات. القص على ارتفاع واحد بيقطّع صف في عمود ويطلّعه تاني في الصفحة
@@ -8991,7 +10636,8 @@ function ExportBtns({
   pdfTarget,
   pdfKey,
   pdfName,
-  buildPdfItems
+  buildPdfItems,
+  buildCodePdf
 }) {
   const [open, setOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
@@ -9114,11 +10760,42 @@ function ExportBtns({
     setBusyPdf(true);
     try {
       let payload = null;
+      /* 10.2: التقارير اللي ليها مولّد نصي بتتحوّل لـPDF بالكود وتنزل على طول */
+      if (buildCodePdf && pdfKey) {
+        try {
+          const codeDoc = await buildCodePdf([pdfKey], pdfMonthSel);
+          if (codeDoc) {
+            codeDoc.save((pdfName || "تقرير") + ".pdf");
+            setOpen(false);
+            setBusyPdf(false);
+            return;
+          }
+        } catch (e2) {
+          console.warn("code pdf failed", e2);
+        }
+      }
+      /* 10.2: كشف أرصدة العملاء بقى يتكتب بالكود (نص حقيقي) وينزل على طول */
+      if (pdfKey === "cs_customers_only" && active) {
+        await loadPdfEngine();
+        const cs = customersSuppliersReport(sortedPeriods, selectedYear);
+        const doc = buildCustomersPdf({
+          groups: cs.groups,
+          companyName: active.name,
+          asOfLabel: cs.asOfLabel
+        });
+        doc.save(`كشف أرصدة العملاء ${selectedYear} لشركة ${active.name}.pdf`);
+        setOpen(false);
+        setBusyPdf(false);
+        return;
+      }
       if (buildPdfItems && pdfKey) {
         /* 9.9: اتجاه كل قائمة جاي من تعريفها هي — مفيش تدخل من المستخدم */
         const items = buildPdfItems([pdfKey], pdfMonthSel);
-        const ps = await exportMultiPdf({ items, fileName: pdfName, merge: false });
-        payload = ps && ps[0];
+        /* 10.1: طباعة المتصفح → PDF نص حقيقي */
+        await printPdfItems({ items });
+        setOpen(false);
+        setBusyPdf(false);
+        return;
       } else {
         payload = await exportStatementPdf({
           targetId: pdfTarget,
@@ -9148,14 +10825,11 @@ function ExportBtns({
         setBusyPdf(false);
         return;
       }
-      const payloads = await exportMultiPdf({
-        items,
-        fileName: `${companyName} — القوائم المالية`,
-        merge: mergePdf,
-        asImage
-      });
+      /* 10.1: طباعة المتصفح → PDF نص حقيقي بدل صورة html2canvas */
+      await printPdfItems({ items });
       setPdfOpen(false);
-      setReady(payloads);
+      setBusyPdf(false);
+      return;
     } catch (e) {
       alert("تعذّر تصدير PDF: " + e.message);
     }
@@ -19808,7 +21482,8 @@ function MainApp({
         })
       });
       if (which.includes("balance") && bFig) items.push({
-        landscape: true,
+        /* 10.1: المركز المالي طولي زي ما المستخدم طلب */
+        landscape: false,
         fitMin: 0.8,
         fillWidth: true,
         fillPages: true,
@@ -19847,7 +21522,7 @@ function MainApp({
         });
       }
       if (which.includes("customers_suppliers")) items.push({
-        landscape: true,
+        landscape: false,
         title: `كشف أرصدة العملاء والموردين ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(CustomersSuppliersReport, {
           periods: sortedPeriods,
@@ -19859,7 +21534,7 @@ function MainApp({
         })
       });
       if (which.includes("cs_customers_only")) items.push({
-        landscape: true,
+        landscape: false,
         title: `كشف أرصدة العملاء ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(CustomersSuppliersReport, {
           periods: sortedPeriods,
@@ -19871,7 +21546,7 @@ function MainApp({
         })
       });
       if (which.includes("cs_suppliers_only")) items.push({
-        landscape: true,
+        landscape: false,
         title: `كشف أرصدة الموردين ${selectedYear} لشركة ${active.name}`,
         element: /*#__PURE__*/React.createElement(CustomersSuppliersReport, {
           periods: sortedPeriods,
@@ -19972,6 +21647,145 @@ function MainApp({
         })
       });
       return items;
+    },
+    /* 10.2: نفس التقارير بس مرسومة بالكود في jsPDF — نص حقيقي + تحميل مباشر */
+    buildCodePdf: async (which, monthId) => {
+      /* 10.3: كل تقرير ليه مولّد نصي بالكود بقى بينزل PDF على طول من غير نافذة طباعة */
+      const supported = ["home", "income_monthly", "income_annual", "balance", "debtors_top", "debtors_compare", "cs_customers_only", "expense_review", "trial", "branch_income"];
+      if (which.some(k => !supported.includes(k))) return null;
+      const p = monthId ? sortedPeriods.find(x => x.id === monthId) : activePeriod;
+      const mLabel = p ? `${MONTH_NAMES[p.month - 1]} ${p.year}` : "";
+      const mFig = p ? periodFigures(sortedPeriods, p, yearOpeningInvOf(p.year), active?.cogsMethod) : null;
+      await loadPdfEngine();
+      let doc = null;
+      const add = fn => {
+        doc = fn(doc);
+      };
+      if (which.includes("home")) {
+        const yPs = sortedPeriods.filter(x => x.year === selectedYear).sort((a, b) => a.month - b.month);
+        const openInv = yPs.length ? yPs[0].openingInventory || 0 : 0;
+        const monthly = MONTH_NAMES.map((name, i) => {
+          const pp = yPs.find(x => x.month === i + 1);
+          if (!pp) return {
+            name,
+            empty: true
+          };
+          return {
+            name,
+            empty: false,
+            ...periodFigures(sortedPeriods, pp, openInv, active.cogsMethod)
+          };
+        });
+        const activeMonths = monthly.filter(x => !x.empty);
+        const annual = yearFigures(sortedPeriods, selectedYear, openInv, active.cogsMethod);
+        const perf = monthlyPerformanceNotes(monthly, activeMonths, annual);
+        if (annual) add(d => buildHomePdf({
+          doc: d,
+          appendPage: !!d,
+          company: active,
+          year: selectedYear,
+          monthly,
+          activeMonths,
+          annual,
+          notes: perf.notes,
+          recs: perf.recs
+        }));
+      }
+      if (which.includes("income_monthly") && mFig) add(d => buildIncomePdf({
+        doc: d,
+        appendPage: !!d,
+        f: mFig,
+        title: "قائمة الدخل الشهرية",
+        periodLabel: mLabel,
+        sourceLabel: `من واقع ميزان مراجعة شهر ${mLabel}`,
+        companyName: active.name
+      }));
+      /* 10.3: ربط باقي التقارير بالمولّد النصي — زرار PDF بينزل على طول */
+      if (which.includes("balance") && typeof buildBalancePdf === "function") {
+        const bf = activePeriod ? balanceFiguresOf(activePeriod) : null;
+        if (bf) add(d => buildBalancePdf({
+          doc: d,
+          appendPage: !!d,
+          f: bf,
+          companyName: active.name,
+          periodLabel: `كما في نهاية ${mLabel}`
+        }));
+      }
+      if (which.includes("debtors_top") && typeof buildDebtorsTopPdf === "function") {
+        const dt = topDebtorsReport(sortedPeriods, selectedYear, topDebtorsN);
+        if (dt) add(d => buildDebtorsTopPdf({
+          doc: d,
+          appendPage: !!d,
+          report: dt,
+          companyName: active.name,
+          year: selectedYear
+        }));
+      }
+      if (which.includes("debtors_compare") && typeof buildDebtorsComparePdf === "function") {
+        const cmp2 = topDebtorsCompareReport(sortedPeriods, compareKeyA, compareKeyB, topDebtorsN);
+        if (cmp2) add(d => buildDebtorsComparePdf({
+          doc: d,
+          appendPage: !!d,
+          cmp: cmp2,
+          companyName: active.name
+        }));
+      }
+      if ((which.includes("customers_suppliers") || which.includes("cs_customers_only") || which.includes("cs_suppliers_only")) && typeof buildCustomersPdf === "function") {
+        const cs2 = customersSuppliersReport(sortedPeriods, selectedYear);
+        if (cs2 && cs2.groups) add(d => buildCustomersPdf({
+          doc: d,
+          appendPage: !!d,
+          groups: cs2.groups,
+          companyName: active.name,
+          asOfLabel: cs2.asOfLabel
+        }));
+      }
+      if (which.includes("expense_review") && typeof buildExpenseReviewPdf === "function") {
+        const er = expenseVsSalesReport(sortedPeriods, selectedYear, null);
+        if (er && (er.rows || []).length) add(d => buildExpenseReviewPdf({
+          doc: d,
+          appendPage: !!d,
+          rep: er,
+          companyName: active.name,
+          year: selectedYear
+        }));
+      }
+      if (which.includes("trial") && activePeriod && typeof buildTrialPdf === "function") add(d => buildTrialPdf({
+        doc: d,
+        appendPage: !!d,
+        rows: activePeriod.rows || [],
+        companyName: active.name,
+        periodLabel: mLabel
+      }));
+      if (which.includes("branch_income") && typeof buildBranchIncomePdf === "function") {
+        const bs = active.branchSettings || {};
+        const brep = branchIncomeReport(sortedPeriods, selectedYear, bs.map || {}, bs.split || {});
+        if (brep && brep.hasData) add(d => buildBranchIncomePdf({
+          doc: d,
+          appendPage: !!d,
+          rep: brep,
+          companyName: active.name,
+          year: selectedYear
+        }));
+      }
+      if (which.includes("partners") && typeof buildPartnersPdf === "function" && partnersReport) add(d => buildPartnersPdf({
+        doc: d,
+        appendPage: !!d,
+        rep: partnersReport,
+        companyName: active.name,
+        year: selectedYear
+      }));
+      if (which.includes("income_annual") && annualFigures) add(d => buildIncomePdf({
+        doc: d,
+        appendPage: !!d,
+        f: annualFigures,
+        title: "قائمة الدخل السنوية",
+        periodLabel: annualPeriodLabel,
+        sourceLabel: annualSourceLabel,
+        companyName: active.name,
+        partners: partners
+      }));
+      return doc;
     },
     pdfName: stmtTab === "home" ? `لوحة القيادة ${selectedYear} لشركة ${active.name}` : stmtTab === "income_monthly" ? `قائمة دخل شهر ${activePeriod ? MONTH_NAMES[activePeriod.month - 1] + " " + activePeriod.year : ""} لشركة ${active.name}` : stmtTab === "income_annual" ? `قائمة الدخل السنوي ${selectedYear} لشركة ${active.name}` : stmtTab === "balance" ? `المركز المالي شهر ${activePeriod ? MONTH_NAMES[activePeriod.month - 1] + " " + activePeriod.year : ""} لشركة ${active.name}` : stmtTab === "equity" ? `التغير في حقوق الملكية شهر ${activePeriod ? MONTH_NAMES[activePeriod.month - 1] + " " + activePeriod.year : ""} لشركة ${active.name}` : stmtTab === "debtors_top" ? `أكبر العملاء مديونية ${selectedYear} لشركة ${active.name}` : stmtTab === "debtors_compare" ? `مقارنة أكبر العملاء مديونية لشركة ${active.name}` : stmtTab === "customers_suppliers" ? `كشف أرصدة العملاء والموردين ${selectedYear} لشركة ${active.name}` : stmtTab === "expense_review" ? `مقارنة المصروفات بالمبيعات ${selectedYear} لشركة ${active.name}` : stmtTab === "branch_income" ? `قائمة الدخل حسب الفرع ${selectedYear} لشركة ${active.name}` : stmtTab === "profit_dist" ? `قائمة توزيع الأرباح ${selectedYear} لشركة ${active.name}` : stmtTab === "fixed_assets" ? `الأصول الثابتة وحركتها ${selectedYear} لشركة ${active.name}` : stmtTab === "partners" ? `أرباح وزكاة الشركاء ${selectedYear} لشركة ${active.name}` : stmtTab === "trial" ? `ميزان المراجعة شهر ${activePeriod ? MONTH_NAMES[activePeriod.month - 1] + " " + activePeriod.year : ""} لشركة ${active.name}` : `تقرير لشركة ${active.name}`,
     availableMonths: sortedPeriods.map(p => ({
@@ -21094,10 +22908,12 @@ function PdCS({ groups, asOfLabel, companyName, which }) {
       H("div", { className: "pd-grandline", style: { marginTop: 10 } }, H("span", null, "إجمالي " + (label || "أرصدة العملاء")), H("span", null, pdNum(total))));
   };
   if (which === "customers" && (cd.rows || []).length > 1) {
-    return H(PdDoc, { width: 1100, company: companyName, title: "كشف أرصدة العملاء", subtitle: "كما في " + asOfLabel, kpis },
-      H(TwinTable, { title: "العملاء — مدينون لنا", rows: cd.rows, total: cd.total, label: "أرصدة العملاء" }),
-      (cp.rows || []).length ? H("div", { style: { marginTop: 12 } },
-        H(TwinTable, { title: "دفعات مقدمة من العملاء (أرصدة دائنة)", rows: cp.rows, total: cp.total, label: "دفعات مقدمة من العملاء" })) : null);
+    /* 10.1: كشف العملاء بقى جدول واحد بعرض الورقة كله. الجدولين جنب بعض (9.6)
+       كانوا بيزنقوا الأسماء والأرقام في نص الصفحة والأرقام تبقى صغيرة. */
+    return H(PdDoc, { width: 820, company: companyName, title: "كشف أرصدة العملاء", subtitle: "كما في " + asOfLabel, kpis },
+      H("div", { className: "pd-cs", style: { gridTemplateColumns: "1fr" } },
+        H(Table, { title: "العملاء — مدينون لنا", rows: cd.rows, total: cd.total }),
+        (cp.rows || []).length ? H(Table, { title: "دفعات مقدمة من العملاء (أرصدة دائنة)", rows: cp.rows, total: cp.total }) : null));
   }
   return H(PdDoc, { width: 820, company: companyName, title: which === "customers" ? "كشف أرصدة العملاء" : which === "suppliers" ? "كشف أرصدة الموردين" : "كشف أرصدة العملاء والموردين", subtitle: "كما في " + asOfLabel, kpis },
     H("div", { className: "pd-cs", style: { gridTemplateColumns: ((showC && showS) ? "1fr 1fr" : "1fr") } },
@@ -21841,11 +23657,45 @@ function V13Companies(props) {
   const roleOf = function (c) { try { return typeof getRole === "function" ? getRole(c, props.user) : "owner"; } catch (e) { return "owner"; } };
   const ask = function (msg, def) { const v = window.prompt(msg, def || ""); return v === null ? null : v.trim(); };
   const [menu, setMenu] = React.useState(null);
+  /* 10.0.1: الشركة اللي اتفتحت قبل كده بس هي اللي عليها ملخّص مخزّن، والباقي
+     كان بيطلع «—» في الرئيسية. هنا بنقرا فترات أي شركة ناقصة ملخّص مرة واحدة
+     (قراءة بس، مفيش كتابة) ونحسب آخر شهر وصافي ربحه للعرض. */
+  const [extra, setExtra] = React.useState({});
+  const askedRef = React.useRef({});
+  React.useEffect(function () {
+    let cancelled = false;
+    list.forEach(function (c) {
+      if (typeof c.lastNet === "number" && c.lastMonth) return;
+      if (askedRef.current[c.id]) return;
+      askedRef.current[c.id] = true;
+      db.collection("companies").doc(c.id).collection("periods").get().then(function (snap) {
+        if (cancelled) return;
+        const arr = snap.docs.map(function (d) { return d.data(); });
+        arr.sort(function (a, b) { return (a.year - b.year) || (a.month - b.month); });
+        const latest = arr[arr.length - 1];
+        let net = null;
+        if (latest && latest.rows) {
+          try {
+            net = Math.round(computeFigures(latest.rows, latest.openingInventory || 0, c.cogsMethod).netProfit || 0);
+          } catch (e) { net = null; }
+        }
+        setExtra(function (prev) {
+          const nx = Object.assign({}, prev);
+          nx[c.id] = { count: arr.length, year: latest ? latest.year : null, month: latest ? latest.month : null, net: net };
+          return nx;
+        });
+      }).catch(function () {});
+    });
+    return function () { cancelled = true; };
+  }, [list]);
   const row = function (c) {
     const role = roleOf(c);
-    const pc = c.periodCount !== undefined ? c.periodCount : ((c.periods || []).length);
-    const hasNet = typeof c.lastNet === "number" && c.lastMonth;
-    const meta = (pc ? pc + " فترة" : "بدون بيانات بعد") + (hasNet ? " · آخرها " + MONTH_NAMES[c.lastMonth - 1] + " " + c.lastYear : "");
+    const ex = extra[c.id] || null;
+    const stored = typeof c.lastNet === "number" && c.lastMonth ? { net: c.lastNet, month: c.lastMonth, year: c.lastYear } : null;
+    const sum = stored || (ex && ex.month && typeof ex.net === "number" ? ex : null);
+    const pc = c.periodCount !== undefined ? c.periodCount : (ex ? ex.count : ((c.periods || []).length));
+    const hasNet = !!sum;
+    const meta = (pc ? pc + " فترة" : "بدون بيانات بعد") + (hasNet ? " · آخرها " + MONTH_NAMES[sum.month - 1] + " " + sum.year : "");
     return H("div", { className: "v13crow", key: c.id },
       H("button", { className: "v13cmain", onClick: function () { props.onOpen(c.id); } },
         H("div", { className: "v13cico" }, H("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.file }))),
@@ -21853,7 +23703,7 @@ function V13Companies(props) {
           H("div", { className: "v13cn" }, c.name),
           H("div", { className: "v13cm" }, meta + (role === "owner" ? "" : role === "editor" ? " · تعديل" : " · مشاهدة"))),
         H("div", { className: "v13cval" },
-          hasNet ? H("b", null, money(c.lastNet)) : H("b", { className: "dim" }, "—"),
+          hasNet ? H("b", null, money(sum.net)) : H("b", { className: "dim" }, "—"),
           H("span", null, "صافي الربح"))),
       H("button", { className: "v13cdots", title: "خيارات", onClick: function () { setMenu(menu === c.id ? null : c.id); } }, "⋯"),
       menu === c.id ? H("div", { className: "v13cmenu" },
