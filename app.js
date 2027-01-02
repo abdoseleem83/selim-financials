@@ -2775,7 +2775,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.5";
+const APP_VERSION = "10.6";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -9971,6 +9971,215 @@ function buildZakatPdf({
   });
 }
 window.selimBuildZakatPdf = buildZakatPdf;
+
+/* 10.6: قائمة توزيع الأرباح — نفس أعمدة مستند الشاشة، مرسومة بالكود */
+function buildProfitDistPdf({
+  dist,
+  upTo,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const d = dist || {};
+  const list = d.partners || [];
+  const t = d.totals || {};
+  const rows = list.map((p2, i) => ({
+    k: "it",
+    cells: {
+      idx: String(i + 1),
+      name: p2.name || "",
+      capital: pdfMoney(p2.capital || 0),
+      pct: pdfPct(p2.pct || 0),
+      share: pdfMoney(p2.profitShare || 0),
+      bal: pdfMoney(p2.currentBal || 0),
+      net: pdfMoney(p2.net || 0)
+    }
+  }));
+  (d.warnings || []).forEach(w => rows.push({
+    k: "note",
+    text: "تنبيه: " + w
+  }));
+  return pdfTableReport({
+    doc,
+    appendPage,
+    companyName,
+    title: "قائمة توزيع الأرباح " + year,
+    subtitle: "التوزيع بنسبة رأس المال" + (upTo ? " — حتى نهاية " + upTo : ""),
+    kpis: [{
+      label: "صافي ربح السنة",
+      value: pdfMoney(d.netProfit || 0),
+      sub: "القابل للتوزيع"
+    }, {
+      label: "رأس المال",
+      value: pdfMoney(t.capital || 0),
+      sub: list.length + " شريك"
+    }, {
+      label: "أنصبة الشركاء",
+      value: pdfMoney(t.profitShare || 0),
+      sub: "من ربح السنة"
+    }, {
+      label: "إجمالي المستحق",
+      value: pdfMoney(t.net || 0),
+      sub: "نصيب + جاري"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "الشريك",
+      w: 46,
+      kind: "txt"
+    }, {
+      key: "capital",
+      label: "رأس المال",
+      w: 28,
+      kind: "num"
+    }, {
+      key: "pct",
+      label: "النسبة",
+      w: 16,
+      kind: "pct"
+    }, {
+      key: "share",
+      label: "نصيبه من الربح",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "bal",
+      label: "جاري الشريك",
+      w: 28,
+      kind: "num"
+    }, {
+      key: "net",
+      label: "الإجمالي",
+      w: 28,
+      kind: "num"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "الإجمالي",
+        capital: pdfMoney(t.capital || 0),
+        pct: "100%",
+        share: pdfMoney(t.profitShare || 0),
+        bal: pdfMoney(t.currentBal || 0),
+        net: pdfMoney(t.net || 0)
+      }
+    }
+  });
+}
+window.selimBuildProfitDistPdf = buildProfitDistPdf;
+
+/* 10.6: قائمة التغير في حقوق الملكية — رصيد أول المدة والحركة والرصيد الإقفالي */
+function buildEquityPdf({
+  rows: allRows,
+  opening,
+  f,
+  profitClosed,
+  periodLabel,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const figs = f || {};
+  const openMap = opening || {};
+  const eq = (allRows || []).filter(r => r.category === "equity");
+  const profitAdd = profitClosed ? 0 : figs.netProfit || 0;
+  const closingOf = r => figs.val ? figs.val(r) : 0;
+  let totalOpening = 0;
+  let totalClosing = 0;
+  const rows = eq.map((r, i) => {
+    const open = Number(openMap[r.id] || 0);
+    const close = closingOf(r);
+    totalOpening += open;
+    totalClosing += close;
+    return {
+      k: "it",
+      neg: close - open < 0,
+      cells: {
+        idx: String(i + 1),
+        name: r.name || "",
+        open: pdfMoney(open),
+        move: pdfMoney(close - open),
+        close: pdfMoney(close)
+      }
+    };
+  });
+  rows.push({
+    k: "it",
+    cells: {
+      name: "صافي ربح الفترة" + (profitClosed ? " (مُقفَّل على جاري الشركاء)" : ""),
+      open: "",
+      move: pdfMoney(profitAdd),
+      close: pdfMoney(profitAdd)
+    }
+  });
+  return pdfTableReport({
+    doc,
+    appendPage,
+    companyName,
+    title: "قائمة التغير في حقوق الملكية " + year,
+    subtitle: periodLabel || "",
+    rowH: Math.min(22, Math.max(15, 118 / Math.max(rows.length + 1, 1))),
+    kpis: [{
+      label: "رصيد أول الفترة",
+      value: pdfMoney(totalOpening),
+      sub: "حقوق الملكية"
+    }, {
+      label: "الحركة",
+      value: pdfMoney(totalClosing - totalOpening + profitAdd),
+      sub: "خلال الفترة"
+    }, {
+      label: "رصيد آخر الفترة",
+      value: pdfMoney(totalClosing + profitAdd),
+      sub: "إقفالي"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "البند",
+      w: 58,
+      kind: "txt"
+    }, {
+      key: "open",
+      label: "رصيد أول الفترة",
+      w: 34,
+      kind: "num"
+    }, {
+      key: "move",
+      label: "الحركة",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "close",
+      label: "رصيد آخر الفترة",
+      w: 34,
+      kind: "num"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "الإجمالي",
+        open: pdfMoney(totalOpening),
+        move: pdfMoney(totalClosing - totalOpening + profitAdd),
+        close: pdfMoney(totalClosing + profitAdd)
+      }
+    }
+  });
+}
+window.selimBuildEquityPdf = buildEquityPdf;
+
 
 /* 10.4: أرباح وزكاة الشركاء — جدول واحد بنفس المحرك */
 function buildPartnersPdf({
@@ -21969,7 +22178,7 @@ function MainApp({
     /* 10.2: نفس التقارير بس مرسومة بالكود في jsPDF — نص حقيقي + تحميل مباشر */
     buildCodePdf: async (which, monthId) => {
       /* 10.3: كل تقرير ليه مولّد نصي بالكود بقى بينزل PDF على طول من غير نافذة طباعة */
-      const supported = ["home", "income_monthly", "income_annual", "balance", "debtors_top", "debtors_compare", "customers_suppliers", "cs_customers_only", "cs_suppliers_only", "expense_review", "trial", "branch_income", "partners", "fixed_assets", "zakat"];
+      const supported = ["home", "income_monthly", "income_annual", "balance", "debtors_top", "debtors_compare", "customers_suppliers", "cs_customers_only", "cs_suppliers_only", "expense_review", "trial", "branch_income", "partners", "fixed_assets", "zakat", "profit_dist", "equity"];
       if (which.some(k => !supported.includes(k))) return null;
       const p = monthId ? sortedPeriods.find(x => x.id === monthId) : activePeriod;
       const mLabel = p ? `${MONTH_NAMES[p.month - 1]} ${p.year}` : "";
@@ -22088,6 +22297,25 @@ function MainApp({
           year: selectedYear
         }));
       }
+      if (which.includes("profit_dist") && profitDist && profitDist.dist && profitDist.dist.totals && typeof buildProfitDistPdf === "function") add(d => buildProfitDistPdf({
+        doc: d,
+        appendPage: !!d,
+        dist: profitDist.dist,
+        upTo: profitDist.upTo,
+        companyName: active.name,
+        year: selectedYear
+      }));
+      if (which.includes("equity") && activePeriod && figures && typeof buildEquityPdf === "function") add(d => buildEquityPdf({
+        doc: d,
+        appendPage: !!d,
+        rows: activePeriod.rows,
+        opening: active.opening || {},
+        f: figures,
+        profitClosed: !!(balanceFigures && balanceFigures.profitClosed),
+        periodLabel: monthlyPeriodLabel,
+        companyName: active.name,
+        year: selectedYear
+      }));
       if (which.includes("fixed_assets") && fixedAssets && !fixedAssets.empty && typeof buildFixedAssetsPdf === "function") add(d => buildFixedAssetsPdf({
         doc: d,
         appendPage: !!d,
