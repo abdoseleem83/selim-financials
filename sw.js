@@ -13,7 +13,7 @@
  * تخزين استجابات فايربيز في الكاش ممكن يورّي المستخدم بيانات قديمة.
  */
 
-const VERSION = "10.6";
+const VERSION = "10.7";
 const CACHE = "selim-shell-" + VERSION;
 
 const SHELL = [
@@ -43,7 +43,6 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
       .then((c) => c.addAll(SHELL.concat(LIBS)))
-      .then(() => self.skipWaiting())
   );
 });
 
@@ -55,7 +54,8 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-// زر «تحديث التطبيق» في الواجهة بيبعت الرسالة دي
+// 10.7: الـSW الجديد بيستنى (مش بيفعّل نفسه) لحد ما الصفحة تقرر —
+// عشان التحديث ما يقاطعش المستخدم وهو بيكتب. الصفحة بتبعت الرسالة دي لما تبقى جاهزة.
 self.addEventListener("message", (e) => {
   if (e.data === "skip-waiting") self.skipWaiting();
 });
