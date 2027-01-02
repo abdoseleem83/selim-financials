@@ -13,13 +13,13 @@
  * تخزين استجابات فايربيز في الكاش ممكن يورّي المستخدم بيانات قديمة.
  */
 
-const VERSION = "10.0";
+const VERSION = "10.0.1";
 const CACHE = "selim-shell-" + VERSION;
 
 const SHELL = [
   "./",
   "./index.html",
-  "./app.js",
+  "./app-1001.js",
   "./manifest.json?v=20270101",
   "./icon-192.png?v=20270101",
   "./icon-512.png?v=20270101",
@@ -92,4 +92,3 @@ self.addEventListener("fetch", (e) => {
       })
   );
 });
-
