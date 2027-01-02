@@ -2752,7 +2752,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.13";
+const APP_VERSION = "10.0";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -17911,6 +17911,7 @@ function MainApp({
   const [migrating, setMigrating] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const lastCountRef = useRef(null);
+  const lastSummaryRef = useRef(null);
   useEffect(() => {
     if (!activeId) {
       setPeriodState({ companyId: null, docs: [] });
@@ -17933,11 +17934,26 @@ function MainApp({
       }
       // ملخّص خفيف على مستند الشركة لعرضه في قائمة الشركات.
       // المشاهد ملوش صلاحية كتابة، فمنحاولش أصلاً — كانت بتفشل كل مرة والخطأ متبلوع
-      if (canWriteRef.current && lastCountRef.current !== list.length) {
-        lastCountRef.current = list.length;
-        db.collection("companies").doc(activeId).update({
-          periodCount: list.length
-        }).catch(() => {});
+      if (canWriteRef.current) {
+        /* 10.0: ملخّص الشركة — عدد الفترات وآخر شهر وصافي ربحه، عشان الرئيسية تعرضه */
+        const latest = [...list].sort((a, b) => a.year - b.year || a.month - b.month).pop();
+        let lastNet = null;
+        if (latest && latest.rows) {
+          try {
+            lastNet = Math.round(computeFigures(latest.rows, latest.openingInventory || 0, active && active.cogsMethod).netProfit || 0);
+          } catch (e) { lastNet = null; }
+        }
+        const sig = list.length + "|" + (latest ? latest.year + "-" + latest.month : "") + "|" + lastNet;
+        if (lastSummaryRef.current !== sig) {
+          lastSummaryRef.current = sig;
+          lastCountRef.current = list.length;
+          db.collection("companies").doc(activeId).update({
+            periodCount: list.length,
+            lastYear: latest ? latest.year : null,
+            lastMonth: latest ? latest.month : null,
+            lastNet: lastNet
+          }).catch(() => {});
+        }
       }
     }, e => {
       if (!cancelled) {
@@ -18407,11 +18423,21 @@ function MainApp({
         if (res.mode === "tree" || res.mode === "flatTree") {
           rows = leavesToRows(res.parsed, seedClassMap(res.parsed), savedClass);
         } else rows = buildFlatRows(res.rawRows, res.mapping);
-        let m = baseMonth + i,
+        /* 10.0: لو اسم الملف فيه الشهر والسنة، ناخدهم منه بدل الترتيب */
+        const fkey = fileMonthKey(sorted[i].name);
+        const fMonth = fkey ? fkey % 100 : 0;
+        const fYear = fkey ? Math.floor(fkey / 100) : 0;
+        let m, y;
+        if (fMonth >= 1 && fMonth <= 12) {
+          m = fMonth;
+          y = fYear >= 2000 ? fYear : (sortedPeriods.length ? sortedPeriods[sortedPeriods.length - 1].year : baseYear);
+        } else {
+          m = baseMonth + i;
           y = baseYear;
-        while (m > 12) {
-          m -= 12;
-          y += 1;
+          while (m > 12) {
+            m -= 12;
+            y += 1;
+          }
         }
         newPeriods.push({
           id: uid(),
@@ -19050,7 +19076,7 @@ function MainApp({
         color: "#5A6A80",
         fontSize: 13
       }
-    }, "\u062C\u0627\u0631\u0650 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0634\u0631\u0643\u0627\u062A\u2026") : /*#__PURE__*/React.createElement(window.V12Companies, {
+    }, "\u062C\u0627\u0631\u0650 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0634\u0631\u0643\u0627\u062A\u2026") : /*#__PURE__*/React.createElement(window.V13Companies, {
       companies: companies,
       user: user,
       onOpen: openCompany,
@@ -19168,7 +19194,7 @@ function MainApp({
     style: {
       maxWidth: 1180,
       margin: "6px auto 0",
-      display: "flex",
+      display: "none",
       gap: 5,
       overflowX: "auto",
       paddingBottom: 2
@@ -19206,7 +19232,7 @@ function MainApp({
       boxShadow: "0 -6px 18px rgba(11,42,91,0.07)",
       paddingBottom: "env(safe-area-inset-bottom, 0px)"
     },
-    className: "no-print selim-bnav" + ((step === "upload" || step === "zakat") ? " hide" : "")
+    className: "no-print selim-bnav hide"
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 720,
@@ -19261,13 +19287,18 @@ function MainApp({
     }, /*#__PURE__*/React.createElement(s.icon, {
       size: 19
     })), /*#__PURE__*/React.createElement("span", null, s.label));
-  })))), /*#__PURE__*/React.createElement("div", {
+  })))), /*#__PURE__*/React.createElement(window.V13HeaderIcons, {
+    show: !!active && step !== "upload" && step !== "zakat" && step !== "library",
+    onUpload: () => setStep("upload"),
+    onSearch: () => setStep("library"),
+    onZakat: () => setStep("zakat")
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 1180,
       margin: "0 auto",
-      padding: "18px 14px calc(var(--selim-navh, 96px) + 26px)"
+      padding: "12px 14px 26px"
     }
-  }, step === "home" && active && /*#__PURE__*/React.createElement(window.V12CompanyHome, {
+  }, step === "home" && active && /*#__PURE__*/React.createElement(window.V13CompanyHome, {
     company: active,
     periods: sortedPeriods,
     availableYears: availableYears,
@@ -19288,10 +19319,16 @@ function MainApp({
     onNavHome: () => {},
     onCompanies: () => setScreen("companies"),
     onUpload: () => setStep("upload"),
+    onPickMonth: id => {
+      setActivePeriodId(id);
+      const pp = sortedPeriods.find(x => x.id === id);
+      if (pp) setSelectedYear(pp.year);
+    },
     activeId: activePeriodId,
     archiveYears: isOwner ? availableYears : null,
     onArchiveYear: isOwner ? (yr => archiveYear(yr)) : null,
     onReport: k => { setStmtTab(k); setStep("statements"); },
+    onTrial: id => { if (id) { setActivePeriodId(id); const pp3 = sortedPeriods.find(x => x.id === id); if (pp3) setSelectedYear(pp3.year); } setMonthTab("trial"); setStep("month"); },
     onClassify: id => { if (id) { setActivePeriodId(id); const pp2 = sortedPeriods.find(x => x.id === id); if (pp2) setSelectedYear(pp2.year); } setMonthTab("cls"); setStep("month"); }
   }), step === "month" && active && /*#__PURE__*/React.createElement(window.V12Month, {
     company: active,
@@ -19677,12 +19714,15 @@ function MainApp({
       paddingBottom: 4
     },
     className: "no-print v12sticky"
-  }, /*#__PURE__*/React.createElement(window.V12ReportBar, {
+  }, /*#__PURE__*/React.createElement(window.V13TabBar, {
+    stmtTab: stmtTab,
+    setStmtTab: setStmtTab
+  }), /*#__PURE__*/React.createElement(window.V12ReportBar, {
     title: ((STMT_TABS.find(t => t.key === stmtTab) || {}).label) || "التقرير",
     companyName: active ? active.name : "",
     periodLabel: activePeriod ? MONTH_NAMES[activePeriod.month - 1] + " " + activePeriod.year : "",
     compareOn: stmtTab === "compare",
-    onBack: () => setStep("month"),
+    onBack: () => setStep("home"),
     onOpenLibrary: () => setStep("library"),
     onToggleCompare: () => setStmtTab(stmtTab === "compare" ? "income_monthly" : "compare")
   }, /*#__PURE__*/React.createElement(ExportBtns, {
@@ -20172,13 +20212,6 @@ function MainApp({
     readOnly: readOnly,
     savedClass: savedClass,
     companyName: active.name
-  }), (step === "upload" || step === "zakat") && active && /*#__PURE__*/React.createElement(V12Nav, {
-    active: step,
-    onHome: function(){ setStep("home"); },
-    onLibrary: function(){ setStep("library"); },
-    onUpload: function(){ setStep("upload"); },
-    onZakat: function(){ setStep("zakat"); },
-    onCompanies: function(){ setScreen("companies"); }
   })));
 }
 
@@ -21627,7 +21660,7 @@ function V12Month(p){
         H("div", null, H("span", null, "صافي المبيعات"), H("b", null, money(f.netSales || 0))),
         H("div", null, H("span", null, "إجمالي الأصول"), H("b", null, money(f.totalAssets || 0)))),
       V12Pipe({ rows: rows, onTrial: function(){ p.onTab("trial"); }, onClassify: function(){ p.onTab("cls"); }, onLibrary: p.onLibrary, action: action }),
-      tab === "rep" ? V12ResultRows({ onReport: p.onReport, onLibrary: p.onLibrary }) : null,
+      tab === "rep" ? null : null,
       tab === "trial" ? (rows.length ? H("div", { className: "v12list", style: { padding: "4px 12px 8px", marginTop: 10 } },
         H("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11.6 } },
           H("tbody", null, rows.map((r, i) => H("tr", { key: i },
@@ -21739,6 +21772,271 @@ function V12ReportBar(p){
         H("div", null, p.children))) : null);
 }
 
+
+/* ============================================================
+   10.0 — التصور المدموج: شركات ← وقت ← شهر ← تقرير واحد بتابات
+   ============================================================ */
+const V13C = {
+  navy: "#0E2A52", blue: "#1F5FBF", brick: "#B4472C", ink: "#0A1B33",
+  muted: "#68788C", line: "#DCE4EC", soft: "#EAF1FB", brickSoft: "#FBEDE8", cream: "#F3F6FC"
+};
+const V13_REPORT_GROUPS = [
+  { key: "income", label: "الدخل", keys: ["income_monthly", "income_annual", "branch_income"] },
+  { key: "balance", label: "المركز المالي", keys: ["balance", "equity", "fixed_assets"] },
+  { key: "dash", label: "لوحة القيادة", keys: ["home", "compare", "expense_review"] },
+  { key: "cust", label: "العملاء", keys: ["debtors_top", "debtors_compare"] },
+  { key: "supp", label: "الموردين", keys: ["customers_suppliers"] },
+  { key: "partners", label: "أرباح وزكاة", keys: ["partners", "profit_dist"] }
+];
+function v13Group(key) {
+  return V13_REPORT_GROUPS.find(function (g) { return g.keys.indexOf(key) >= 0; }) || V13_REPORT_GROUPS[0];
+}
+function V13TabBar(props) {
+  const g = v13Group(props.stmtTab);
+  return H("div", { className: "v13tabs no-print", role: "tablist" },
+    V13_REPORT_GROUPS.map(function (x) {
+      return H("button", {
+        key: x.key, role: "tab", "aria-selected": x.key === g.key ? "true" : "false",
+        className: "v13tab" + (x.key === g.key ? " on" : ""),
+        onClick: function () { if (x.key !== g.key) props.setStmtTab(x.keys[0]); }
+      }, x.label);
+    }),
+    g.keys.length > 1 ? H("div", { className: "v13sub" }, g.keys.map(function (k) {
+      const t = STMT_TABS.find(function (z) { return z.key === k; }) || { label: k };
+      return H("button", {
+        key: k, className: "v13sbtn" + (k === props.stmtTab ? " on" : ""),
+        onClick: function () { props.setStmtTab(k); }
+      }, t.label);
+    })) : null);
+}
+function V13HeaderIcons(props) {
+  if (!props.show) return null;
+  const btn = function (path, title, onClick) {
+    return H("button", { className: "v13hic", onClick: onClick, title: title, "aria-label": title, type: "button" },
+      H("svg", { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: path })));
+  };
+  return H("div", { className: "v13hicons no-print" },
+    btn(P.upload, "رفع ميزان", props.onUpload),
+    btn(P.search, "بحث في التقارير", props.onSearch),
+    btn(P.bank, "الزكاة", props.onZakat));
+}
+function V13MonthLine(props) {
+  const ms = props.months || [];
+  return H("div", { className: "v13mgrid" }, ms.map(function (x) {
+    const on = x.m === props.current;
+    const empty = !x.per;
+    const label = MONTH_NAMES[x.m - 1];
+    const val = x.per && typeof x.net === "number" ? money(x.net) : (x.per ? "—" : "");
+    return H("button", {
+      key: x.m,
+      className: "v13mc" + (on ? " on" : "") + (empty ? " miss" : ""),
+      onClick: function () { if (props.onPick) props.onPick(x); },
+      title: label + (x.per ? " — صافي " + money(x.net) : " — مش مرفوع")
+    }, H("span", { className: "mn" }, label), H("span", { className: "mv" }, empty ? "مش مرفوع" : val));
+  }));
+}
+function V13Companies(props) {
+  useV12();
+  const list = props.companies || [];
+  const roleOf = function (c) { try { return typeof getRole === "function" ? getRole(c, props.user) : "owner"; } catch (e) { return "owner"; } };
+  const ask = function (msg, def) { const v = window.prompt(msg, def || ""); return v === null ? null : v.trim(); };
+  const [menu, setMenu] = React.useState(null);
+  const row = function (c) {
+    const role = roleOf(c);
+    const pc = c.periodCount !== undefined ? c.periodCount : ((c.periods || []).length);
+    const hasNet = typeof c.lastNet === "number" && c.lastMonth;
+    const meta = (pc ? pc + " فترة" : "بدون بيانات بعد") + (hasNet ? " · آخرها " + MONTH_NAMES[c.lastMonth - 1] + " " + c.lastYear : "");
+    return H("div", { className: "v13crow", key: c.id },
+      H("button", { className: "v13cmain", onClick: function () { props.onOpen(c.id); } },
+        H("div", { className: "v13cico" }, H("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.file }))),
+        H("div", { className: "v13cbody" },
+          H("div", { className: "v13cn" }, c.name),
+          H("div", { className: "v13cm" }, meta + (role === "owner" ? "" : role === "editor" ? " · تعديل" : " · مشاهدة"))),
+        H("div", { className: "v13cval" },
+          hasNet ? H("b", null, money(c.lastNet)) : H("b", { className: "dim" }, "—"),
+          H("span", null, "صافي الربح"))),
+      H("button", { className: "v13cdots", title: "خيارات", onClick: function () { setMenu(menu === c.id ? null : c.id); } }, "⋯"),
+      menu === c.id ? H("div", { className: "v13cmenu" },
+        H("button", { onClick: function () { setMenu(null); props.onOpenZakat(c.id); } }, "الزكاة"),
+        role === "owner" ? H("button", { onClick: function () {
+          setMenu(null);
+          const em = ask("إيميل الشخص اللي عايز تشاركه:");
+          if (!em) return;
+          const edit = window.confirm("موافق = صلاحية تعديل، إلغاء = مشاهدة فقط.");
+          props.onShare(c.id, em, edit ? "editor" : "viewer");
+        } }, "مشاركة") : null,
+        role === "owner" ? H("button", { onClick: function () {
+          setMenu(null);
+          const nm = ask("الاسم الجديد:", c.name);
+          if (nm && nm !== c.name) props.onRename(c.id, nm);
+        } }, "تسمية") : null,
+        role === "owner" ? H("button", { className: "danger", onClick: function () {
+          setMenu(null);
+          if (window.confirm("متأكد من حذف " + c.name + "؟")) props.onDelete(c.id);
+        } }, "حذف") : null) : null);
+  };
+  return H("div", null,
+    H("div", { className: "v12hdr" },
+      H("div", { className: "row" },
+        H("div", { style: { flex: 1, minWidth: 0 } },
+          H("div", { className: "t1" }, "الشركات"),
+          H("div", { className: "t2" }, list.length + " شركة · كل شركة بشهورها وتقاريرها · نسخة " + APP_VERSION)),
+        H("button", { className: "v12icb", title: "إضافة شركة", onClick: function () {
+          const nm = ask("اسم الشركة أو الفرع الجديد:");
+          if (nm) props.onAdd(nm);
+        } }, H("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" }, H("path", { d: P.plus }))))),
+    H("div", { className: "v12wrap" },
+      H("div", { className: "v13clist" }, list.map(row)),
+      H("button", { className: "v12add", onClick: function () {
+        const nm = ask("اسم الشركة أو الفرع الجديد:");
+        if (nm) props.onAdd(nm);
+      } }, "+ إضافة شركة أو فرع"),
+      H("button", { className: "v12json", id: "jsonExportBtn819", onClick: function (ev) {
+        if (typeof window.selimExportJSON816 === "function") window.selimExportJSON816(ev.currentTarget);
+      } }, "\u2B07 \u0646\u0632\u0651\u0644 \u0646\u0633\u062E\u0629 JSON \u0645\u0646 \u0628\u064A\u0627\u0646\u0627\u062A\u0643")));
+}
+function V13CompanyHome(props) {
+  useV12();
+  const periods = props.periods || [];
+  const cogsMethod = props.company && props.company.cogsMethod;
+  const months = React.useMemo(function () {
+    const yp = periods.filter(function (x) { return x.year === props.year; });
+    const byMonth = {};
+    yp.forEach(function (x) { byMonth[x.month] = x; });
+    const out = [];
+    for (let m = 1; m <= 12; m++) {
+      const per = byMonth[m];
+      let net = null, fig = null, classified = false;
+      if (per && per.rows) {
+        try {
+          fig = computeFigures(per.rows, per.openingInventory || 0, cogsMethod);
+          net = fig.netProfit;
+          classified = per.rows.length > 0 && per.rows.every(function (r) { return !!r.category; });
+        } catch (e) { net = null; }
+      }
+      out.push({ m: m, per: per, net: net, classified: classified, fig: fig });
+    }
+    return out;
+  }, [periods, props.year, cogsMethod]);
+  const sorted = periods.filter(function (x) { return x.year === props.year; }).slice().sort(function (a, b) { return a.month - b.month; });
+  const active = (props.activeId && sorted.find(function (x) { return x.id === props.activeId; })) || sorted[sorted.length - 1] || null;
+  const cur = active ? months[active.month - 1] : null;
+  const fig = cur && cur.fig ? cur.fig : {};
+  const idx = active ? sorted.findIndex(function (x) { return x.id === active.id; }) : -1;
+  const prev = idx > 0 ? months[sorted[idx - 1].month - 1] : null;
+  const pct = (prev && typeof prev.net === "number" && prev.net !== 0 && typeof fig.netProfit === "number")
+    ? Math.round((fig.netProfit - prev.net) / Math.abs(prev.net) * 1000) / 10 : null;
+  const rows = active ? (active.rows || []) : [];
+  const classified = rows.filter(function (r) { return !!r.category; }).length;
+  const years = (props.availableYears && props.availableYears.length) ? props.availableYears : [props.year];
+  const pick = function (x) {
+    if (x.per) {
+      const go = props.onPickMonth || props.onOpenMonth;
+      if (go) go(x.per.id);
+    } else if (props.onUpload) props.onUpload();
+  };
+  const reportRow = function (g) {
+    return H("button", { className: "v13rr", key: g.key, onClick: function () { props.onReport(g.keys[0]); } },
+      H("div", { className: "v13rico" }, H("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P[ICON_BY_KEY[g.keys[0]]] || P.file }))),
+      H("div", { className: "v13rnm" }, g.label),
+      H("span", { className: "v13chev" }, H("svg", { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: P.chev }))));
+  };
+  return H("div", null,
+    H("div", { className: "v12wrap" },
+      years.length > 1 ? H("div", { className: "v12years" }, years.map(function (y) {
+        return H("button", { key: y, className: y === props.year ? "on" : "", onClick: function () { props.onPickYear(y); } }, y);
+      })) : null,
+      H("div", { className: "v13mlab" }, "شهور " + props.year),
+      V13MonthLine({ months: months, current: active ? active.month : 0, onPick: pick }),
+      active ? H("div", { className: "v13hero" },
+        H("div", { className: "lb" }, "صافي ربح " + MONTH_NAMES[active.month - 1] + " " + active.year),
+        H("div", { className: "val" }, money(fig.netProfit || 0), H("small", null, " ج.م")),
+        H("div", { className: "sub" },
+          pct === null ? "مفيش شهر قبله في نفس السنة للمقارنة" : (pct >= 0 ? "+ " : "") + pct + "% عن " + MONTH_NAMES[sorted[idx - 1].month - 1],
+          H("span", { className: "dot" }, "·"),
+          rows.length ? "الميزان مرفوع" : "الميزان مش مرفوع")) : null,
+      H("div", { className: "v13reps" },
+        H("div", { className: "v13rlab" }, active ? "تقارير " + MONTH_NAMES[active.month - 1] : "التقارير"),
+        V13_REPORT_GROUPS.map(reportRow)),
+      H("div", { className: "v13status" },
+        H("div", null, H("b", null, rows.length ? "الميزان مرفوع" : "الميزان ناقص"), H("span", null, rows.length ? " · " + classified + " من " + rows.length + " حساب مصنّف" : "")),
+        H("div", { className: "acts" },
+          active ? H("button", { onClick: function () { props.onTrial(active.id); } }, "ميزان الشهر") : null,
+          active && classified < rows.length ? H("button", { className: "br", onClick: function () { props.onClassify(active.id); } }, "كمّل التصنيف") : null)),
+      props.archiveYears && props.archiveYears.length ? H("div", null, props.archiveYears.map(function (yr) {
+        const n = periods.filter(function (x) { return x.year === yr; }).length;
+        return H("button", { key: yr, className: "v12arch", onClick: function () { props.onArchiveYear(yr); } },
+          H("div", { className: "i" }, H("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, H("path", { d: "M3 7h18v4H3zM5 11v9h14v-9M10 15h4" }))),
+          H("div", { style: { flex: 1, textAlign: "right" } },
+            H("div", null, "أرشفة سنة " + yr),
+            H("div", { className: "s" }, n + " شهر — نقل السنة كلها للأرشيف واسترجاعها في أي وقت")));
+      })) : null,
+      H("div", { className: "v12note" }, "الشهور هي التنقل: اختار شهر تلاقي تقاريره، وافتح التقرير تلاقي الست تابات فوق.")));
+}
+const V13CSS = `
+.v13hicons{display:flex;gap:6px;margin:6px auto 0;max-width:1180px;padding:0 14px}
+.v13hic{background:rgba(255,255,255,.12);border:0;border-radius:12px;color:#F3F6FC;width:42px;height:42px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.v13hic:active{background:rgba(255,255,255,.24)}
+.v13tabs{display:flex;flex-wrap:wrap;gap:5px;padding:2px 0 6px}
+.v13tab{flex:0 1 auto;border:1px solid #DCE4EC;background:#fff;color:#0E2A52;border-radius:11px;padding:7px 9px;font:700 11.4px ${FONT};cursor:pointer;white-space:nowrap}
+.v13tab.on{background:#0E2A52;border-color:#0E2A52;color:#fff}
+.v13sub{display:flex;gap:6px;overflow-x:auto;padding:2px 0 2px;width:100%;-webkit-overflow-scrolling:touch}
+.v13sbtn{flex:0 0 auto;border:1px solid #E3E9F2;background:#F5F8FC;color:#3C5876;border-radius:10px;padding:6px 10px;font:700 11.2px ${FONT};cursor:pointer;white-space:nowrap}
+.v13sbtn.on{background:#EAF1FB;border-color:#BBD2F2;color:#1F5FBF}
+.v13mlab{font:800 12px ${FONT};color:#0E2A52;margin:4px 2px 8px}
+.v13mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px}
+.v13mc{display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff;border:1px solid #DCE4EC;border-radius:14px;padding:9px 4px;cursor:pointer;font-family:${FONT}}
+.v13mc .mn{font:700 12px ${FONT};color:#3C5876}
+.v13mc .mv{font:800 10.6px ${FONT};color:#0E2A52;direction:ltr;font-variant-numeric:tabular-nums}
+.v13mc.on{background:#0E2A52;border-color:#0E2A52}
+.v13mc.on .mn,.v13mc.on .mv{color:#fff}
+.v13mc.miss{background:#FBEDE8;border-color:#EFD8CC}
+.v13mc.miss .mn{color:#B4472C}
+.v13mc.miss .mv{color:#B4472C;font-weight:700}
+.v13hero{margin-top:12px;background:linear-gradient(135deg,#0E2A52,#154B9B);color:#fff;border-radius:22px;padding:16px 16px 14px}
+.v13hero .lb{font:700 12.4px ${FONT};color:#C6D8EE}
+.v13hero .val{font:800 30px ${FONT};margin-top:4px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.v13hero .val small{font:700 12px ${FONT};color:#C6D8EE;direction:rtl}
+.v13hero .sub{font:600 11.4px ${FONT};color:#AFC6E2;margin-top:6px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.v13hero .dot{opacity:.6}
+.v13reps{margin-top:12px;background:#fff;border:1px solid #DCE4EC;border-radius:20px;overflow:hidden}
+.v13rlab{font:800 12px ${FONT};color:#68788C;padding:11px 14px 6px}
+.v13rr{display:flex;align-items:center;gap:11px;width:100%;background:none;border:0;border-top:1px solid #EFF3F9;padding:12px 14px;cursor:pointer;font-family:${FONT};text-align:right}
+.v13rr:first-of-type{border-top:0}
+.v13rico{width:34px;height:34px;border-radius:11px;background:#EAF1FB;color:#1F5FBF;display:flex;align-items:center;justify-content:center;flex:0 0 34px}
+.v13rnm{flex:1;font:700 13.4px ${FONT};color:#0A1B33}
+.v13chev{color:#C3D0E2;display:flex;align-items:center}
+.v13status{margin-top:12px;background:#fff;border:1px solid #DCE4EC;border-radius:18px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font:600 11.6px ${FONT};color:#68788C}
+.v13status b{color:#0A1B33}
+.v13status .acts{display:flex;gap:7px}
+.v13status .acts button{border:1px solid #DCE4EC;background:#F5F8FC;color:#0E2A52;border-radius:11px;padding:7px 11px;font:700 11.4px ${FONT};cursor:pointer}
+.v13status .acts button.br{background:#FBEDE8;border-color:#EFD8CC;color:#B4472C}
+.v13clist{display:flex;flex-direction:column;gap:9px}
+.v13crow{position:relative;background:#fff;border:1px solid #DCE4EC;border-radius:18px;display:flex;align-items:center}
+.v13cmain{flex:1;display:flex;align-items:center;gap:11px;background:none;border:0;padding:13px 14px;cursor:pointer;font-family:${FONT};text-align:right;min-width:0}
+.v13cico{width:38px;height:38px;border-radius:12px;background:#EAF1FB;color:#1F5FBF;display:flex;align-items:center;justify-content:center;flex:0 0 38px}
+.v13cbody{flex:1;min-width:0}
+.v13cn{font:800 14.6px ${FONT};color:#0A1B33}
+.v13cm{font:600 10.8px ${FONT};color:#68788C;margin-top:3px}
+.v13cval{text-align:left;display:flex;flex-direction:column;gap:2px;flex:0 0 auto}
+.v13cval b{font:800 14.2px ${FONT};color:#0E2A52;direction:ltr;font-variant-numeric:tabular-nums}
+.v13cval b.dim{color:#C3D0E2}
+.v13cval span{font:600 9.8px ${FONT};color:#8C9AAB}
+.v13cdots{background:none;border:0;color:#8C9AAB;font-size:19px;padding:8px 10px;cursor:pointer;align-self:flex-start}
+.v13cmenu{position:absolute;top:44px;left:10px;z-index:40;background:#fff;border:1px solid #DCE4EC;border-radius:14px;box-shadow:0 14px 34px rgba(10,27,51,.16);display:flex;flex-direction:column;overflow:hidden;min-width:132px}
+.v13cmenu button{background:none;border:0;border-top:1px solid #F0F4F9;padding:10px 14px;text-align:right;font:700 12px ${FONT};color:#0E2A52;cursor:pointer}
+.v13cmenu button:first-child{border-top:0}
+.v13cmenu button.danger{color:#B4472C}
+`;
+try {
+  if (!document.getElementById("v13css")) {
+    const st13 = document.createElement("style");
+    st13.id = "v13css";
+    st13.textContent = V13CSS;
+    document.head.appendChild(st13);
+  }
+} catch (e) {}
+
 try {
   if (!document.getElementById("v12css")) {
     const st = document.createElement("style");
@@ -21763,6 +22061,10 @@ function withNav(Comp, active){
   };
 }
 window.V12Companies = V12Companies;
+window.V13Companies = V13Companies;
+window.V13CompanyHome = V13CompanyHome;
+window.V13TabBar = V13TabBar;
+window.V13HeaderIcons = V13HeaderIcons;
 window.V12CompanyHome = withNav(V12CompanyHome, "home");
 window.V12Month = withNav(V12Month, "home");
 window.V12Library = withNav(V12Library, "library");
