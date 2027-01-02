@@ -157,6 +157,79 @@ export function profitClosedInPartners(periodRows, equityAccountRows, ytdProfit,
   return { closed, end, open, move, tol };
 }
 
+/* 9.11: جاري الشريك قبل إضافة ربح الفترة.
+ *
+ * برامج الحسابات كتير بتعمل قيد إقفال بيحوّل ربح السنة على جاري الشركاء. لو قرينا
+ * الجاري من آخر ميزان وجمعنا عليه نصيب الشريك من الربح، الربح بيتحسب مرتين.
+ * القاعدة: نلاقي الشهر اللي ربح الفترة اتضاف فيه على الجاري (حركة الجاري من الشهر
+ * اللي قبله ≈ ربح السنة لحد الشهر ده) وناخد أرصدة الجاري من الشهر اللي قبله.
+ * لو الإقفال حصل في أول شهر في السنة، بناخد الأرصدة الافتتاحية.
+ * ولو مفيش أثر لإقفال الربح على الجاري، بنرجّع آخر ميزان زي ما هو — مفيش عدّ مزدوج
+ * في الحالتين، والملاحظة في التقرير بتقول الجاري اتقرأ من فين.
+ */
+function partnersCurrentBeforeProfit({
+  periods,
+  year,
+  cogsMethod
+}) {
+  const r2 = n => Math.round(n * 100) / 100;
+  const yp = (periods || []).filter(p => p.year === year).sort((a, b) => a.month - b.month);
+  if (!yp.length) return null;
+  const curRowsOf = p => ((computeFigures(p.rows, 0, cogsMethod).equityAccountRows) || []).filter(r => equityBucketOf(r) === "partners");
+  const sumRows = rows => r2((rows || []).reduce((s, r) => s + r.amount, 0));
+  const openRowsOf = p => {
+    let has = false;
+    const rows = [];
+    (p.rows || []).forEach(r => {
+      if (r.category !== "equity" || equityBucketOf(r) !== "partners") return;
+      has = true;
+      rows.push({
+        name: r.name,
+        amount: -(r.opening || 0)
+      });
+    });
+    return has ? rows : null;
+  };
+  let ytd = 0;
+  let prevRows = null;
+  let prevPeriod = null;
+  for (let i = 0; i < yp.length; i++) {
+    const p = yp[i];
+    const figs = periodFigures(periods, p, 0, cogsMethod);
+    ytd = r2(ytd + (figs.netProfit || 0));
+    const rows = curRowsOf(p);
+    const base = i === 0 ? (openRowsOf(p) ? sumRows(openRowsOf(p)) : null) : sumRows(prevRows);
+    if (base !== null && Math.abs(ytd) > 0) {
+      const move = r2(sumRows(rows) - base);
+      const tol = Math.min(Math.max(1000, Math.abs(ytd) * 0.01), Math.abs(ytd) / 2);
+      if (Math.abs(move - ytd) <= tol) {
+        if (i === 0) {
+          const openRows = openRowsOf(p);
+          if (openRows) return {
+            rows: openRows,
+            mode: "opening",
+            matchedPeriod: p,
+            beforePeriod: null
+          };
+        } else return {
+          rows: prevRows,
+          mode: "before",
+          matchedPeriod: p,
+          beforePeriod: prevPeriod
+        };
+      }
+    }
+    prevRows = rows;
+    prevPeriod = p;
+  }
+  return {
+    rows: curRowsOf(yp[yp.length - 1]),
+    mode: "no-close",
+    matchedPeriod: null,
+    beforePeriod: yp[yp.length - 1]
+  };
+}
+
 // الأرقام في ملفات الإكسل العربية بتيجي بأشكال كتير: أرقام هندية (٠١٢٣ / ۰۱۲۳)،
 // فواصل آلاف عربية (٬)، وسالب متكتب بين قوسين (1,234) زي تقارير المحاسبة.
 // لو ما نظّفناش ده، parseFloat بيرجّع NaN والقيمة بتتحوّل صفر من غير أي تحذير — يعني بيانات ضايعة بصمت.

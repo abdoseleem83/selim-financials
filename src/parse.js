@@ -1035,6 +1035,7 @@ const keysMatch = (a, b) => a && b && (a === b || a.includes(b) || b.includes(a)
 export function computePartnersReport({
   netProfit,
   equityRows,
+  currentRows,
   zakatPartners: zp,
   zakatTotal,
   adjustments,
@@ -1043,6 +1044,7 @@ export function computePartnersReport({
   const d = computeProfitDistribution({
     netProfit,
     equityRows,
+    currentRows,
     splits,
     zakatPartners: zp,
     zakatTotal
@@ -1097,13 +1099,16 @@ export function computePartnersReport({
 export function computeProfitDistribution({
   netProfit,
   equityRows,
+  currentRows,
   splits,
   zakatPartners: zp,
   zakatTotal
 }) {
   const rows = equityRows || [];
   const capital = rows.filter(r => r.amount > 0 && equityBucketOf(r) === "capital");
-  const current = rows.filter(r => equityBucketOf(r) === "partners");
+  /* 9.11: جاري الشريك ممكن ييجي من ميزان قبل إضافة ربح الفترة (currentRows) عشان
+     الربح ما يتحسبش مرتين — رأس المال لسه من آخر ميزان. */
+  const current = Array.isArray(currentRows) ? currentRows : rows.filter(r => equityBucketOf(r) === "partners");
   const sp = splits || {};
   const warnings = [];
   const entries = []; // { name, capital, origin(حساب رأس المال الأصلي), first }
@@ -1171,6 +1176,8 @@ export function computeProfitDistribution({
       pct,
       profitShare: share,
       currentBal,
+      /* 9.12: «الإجمالي» = نصيبه من الربح + جاري الشريك. رأس المال عمود للنسبة بس
+         ومش داخل في أي جمع (بطلب المستخدم — رجعنا عن 9.10). */
       net: round2(share + currentBal),
       zakat: round2(zakat)
     };
