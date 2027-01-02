@@ -8542,6 +8542,26 @@ const PDF_MUTED = [69, 86, 107];
 const PDF_BRICK = [172, 108, 88];
 /* 10.3: تلات مستويات بتبان بالعين من غير تفكير:
    رقم/بند عادي = أسود هادي، إجمالي بند (فرعي) = كحلي غامق، إجمالي رئيسي = شريط طوبي */
+/* 10.8: أي بند ربح بالسالب بيتكتب «خسارة» وبيتلوّن أحمر */
+const PDF_LOSS = [176, 42, 32];
+const SELIM_LOSS_LABELS = {
+  "إجمالي الربح": "إجمالي الخسارة",
+  "صافي الربح": "صافي الخسارة",
+  "صافي الربح التشغيلي": "صافي الخسارة التشغيلية",
+  "الربح التشغيلي": "الخسارة التشغيلية",
+  "ربح التشغيل": "خسارة التشغيل",
+  "ربح السنة": "خسارة السنة",
+  "صافي ربح السنة": "صافي خسارة السنة",
+  "الأرباح الموزعة": "الخسائر الموزعة"
+};
+function selimLossLabel(label, v) {
+  const t = String(label == null ? "" : label);
+  if (!(Number(v) < 0)) return t;
+  if (SELIM_LOSS_LABELS[t]) return SELIM_LOSS_LABELS[t];
+  if (t.indexOf("الربح") !== -1) return t.replace("الربح", "الخسارة");
+  if (t.indexOf("ربح") !== -1) return t.replace("ربح", "خسارة");
+  return t;
+}
 const PDF_TEXT = [33, 39, 47];
 const PDF_SUB = [15, 47, 92];
 const PDF_SUB_BG = [245, 227, 218];
@@ -9223,7 +9243,7 @@ function pdfTableReport(opts) {
         pdfTxt(doc, String(k.value == null ? "" : k.value), bx + bw - 3, y + 9.6, {
           bold: true,
           size: 11,
-          color: PDF_INK
+          color: k.neg ? PDF_LOSS : PDF_INK
         });
         if (k.sub) pdfTxt(doc, k.sub, bx + bw - 3, y + 13.4, {
           size: 7.2,
@@ -9266,7 +9286,8 @@ function pdfTableReport(opts) {
   const drawCells = (r, navy, tint) => {
     const isGrand = r.k === "grand" || r.hi;
     if (isGrand) {
-      doc.setFillColor(PDF_BRICK[0], PDF_BRICK[1], PDF_BRICK[2]);
+      const bar = r.neg ? PDF_LOSS : PDF_BRICK;
+      doc.setFillColor(bar[0], bar[1], bar[2]);
       doc.rect(M, y, totalW, rowH, "F");
     } else if (navy) {
       doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
@@ -9295,7 +9316,7 @@ function pdfTableReport(opts) {
       const f = pdfFit(doc, val, maxW, baseFont, isGrand || navy || r.k === "tot", isTxt ? 5.2 : wideShort ? 5.2 : 6.4);
       /* 10.3: الأحمر على الأرقام بس، مش على اسم البند */
       const isNumCell = c.kind === "num" || c.kind === "pct";
-      const col = !isGrand && !navy && r.neg && isNumCell ? [180, 71, 44] : col0;
+      const col = !isGrand && !navy && r.neg && isNumCell ? PDF_LOSS : col0;
       pdfTxt(doc, f.text, ax, y + rowH / 2, {
         bold: isGrand || navy || r.k === "tot" || String(val).length <= 34,
         size: f.size,
@@ -9412,8 +9433,9 @@ function buildIncomePdf({
   });
   const tot = (label, val, hi) => rows.push({
     k: hi ? "grand" : "tot",
+    neg: Number(val) < 0,
     cells: {
-      label,
+      label: selimLossLabel(label, val),
       val: pdfMoney(val),
       pct: pctOf(val)
     }
@@ -9455,16 +9477,19 @@ function buildIncomePdf({
       value: pdfMoney(f.netSales),
       sub: "إجمالي المبيعات " + pdfMoney(f.grossSales)
     }, {
-      label: "إجمالي الربح",
+      label: selimLossLabel("إجمالي الربح", f.grossProfit),
       value: pdfMoney(f.grossProfit),
+      neg: f.grossProfit < 0,
       sub: pctOf(f.grossProfit) + " من صافي المبيعات"
     }, {
-      label: "الربح التشغيلي",
+      label: selimLossLabel("الربح التشغيلي", f.operatingProfit),
       value: pdfMoney(f.operatingProfit),
+      neg: f.operatingProfit < 0,
       sub: pctOf(f.operatingProfit) + " من صافي المبيعات"
     }, {
-      label: "صافي الربح",
+      label: selimLossLabel("صافي الربح", f.netProfit),
       value: pdfMoney(f.netProfit),
+      neg: f.netProfit < 0,
       sub: pctOf(f.netProfit) + " من صافي المبيعات"
     }],
     columns: [{
@@ -9489,8 +9514,9 @@ function buildIncomePdf({
     }],
     grand: {
       k: "grand",
+      neg: f.netProfit < 0,
       cells: {
-        label: "صافي الربح",
+        label: selimLossLabel("صافي الربح", f.netProfit),
         val: pdfMoney(f.netProfit),
         pct: pctOf(f.netProfit)
       }
