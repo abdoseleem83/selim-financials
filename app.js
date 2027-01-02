@@ -2775,7 +2775,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.3";
+const APP_VERSION = "10.4";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -8682,9 +8682,17 @@ function pdfFit(doc, txt, maxW, size, bold, minSize) {
 function buildCustomersPdf({
   groups,
   companyName,
-  asOfLabel
+  asOfLabel,
+  side,
+  doc: docIn,
+  appendPage
 }) {
-  const doc = pdfDocNew();
+  const doc = docIn || pdfDocNew();
+  if (docIn && appendPage) doc.addPage("a4", "portrait");
+  const sup = side === "suppliers";
+  const tTitle = sup ? "كشف أرصدة الموردين" : "كشف أرصدة العملاء";
+  const tHead = sup ? "أرصدة الموردين" : "أرصدة العملاء";
+  const tTotal = sup ? "إجمالي أرصدة الموردين" : "إجمالي أرصدة العملاء";
   const M = 12,
     W = 210,
     H = 297;
@@ -8707,7 +8715,7 @@ function buildCustomersPdf({
     size: 14,
     color: [255, 255, 255]
   });
-  pdfTxt(doc, "كشف أرصدة العملاء", right - 4, M + 13, {
+  pdfTxt(doc, tTitle, right - 4, M + 13, {
     size: 10.5,
     color: [214, 228, 244]
   });
@@ -8720,7 +8728,7 @@ function buildCustomersPdf({
   const ky = M + 21;
   doc.setFillColor(PDF_INK[0], PDF_INK[1], PDF_INK[2]);
   doc.rect(M, ky, W - 2 * M, 13, "F");
-  pdfTxt(doc, "أرصدة العملاء", right - 4, ky + 4.6, {
+  pdfTxt(doc, tHead, right - 4, ky + 4.6, {
     size: 9,
     color: [198, 216, 238]
   });
@@ -8810,7 +8818,7 @@ function buildCustomersPdf({
   const ty = H - 15;
   doc.setFillColor(PDF_BRICK[0], PDF_BRICK[1], PDF_BRICK[2]);
   doc.rect(M, ty, W - 2 * M, 9, "F");
-  pdfTxt(doc, "إجمالي أرصدة العملاء", right - 3, ty + 4.6, {
+  pdfTxt(doc, tTotal, right - 3, ty + 4.6, {
     bold: true,
     size: 10,
     color: [255, 255, 255]
@@ -9753,6 +9761,106 @@ function buildDebtorsTopPdf({
     }
   });
 }
+
+/* 10.4: أرباح وزكاة الشركاء — جدول واحد بنفس المحرك */
+function buildPartnersPdf({
+  rep,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const list = (rep && rep.partners) || [];
+  const t = (rep && rep.totals) || {};
+  const rows = list.map((p2, i) => ({
+    k: "it",
+    cells: {
+      idx: String(i + 1),
+      name: p2.name || "",
+      pct: pdfPct(p2.pct),
+      share: pdfMoney(p2.profitShare),
+      bal: pdfMoney(p2.currentBal),
+      manual: pdfMoney(p2.manual),
+      net: pdfMoney(p2.net),
+      zakat: pdfMoney(p2.zakat)
+    }
+  }));
+  return pdfTableReport({
+    doc,
+    appendPage,
+    companyName,
+    title: "أرباح وزكاة الشركاء " + year,
+    subtitle: "توزيع أرباح السنة والزكاة المستحقة على كل شريك",
+    kpis: [{
+      label: "عدد الشركاء",
+      value: String(list.length),
+      sub: "شركاء الشركة"
+    }, {
+      label: "إجمالي الأنصبة",
+      value: pdfMoney(t.profitShare || 0),
+      sub: "من أرباح السنة"
+    }, {
+      label: "إجمالي الزكاة",
+      value: pdfMoney(t.zakat || 0),
+      sub: "على الشركاء"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "الشريك",
+      w: 48,
+      kind: "txt"
+    }, {
+      key: "pct",
+      label: "النسبة",
+      w: 18,
+      kind: "pct"
+    }, {
+      key: "share",
+      label: "نصيبه من الربح",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "bal",
+      label: "رصيده الجاري",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "manual",
+      label: "تسويات",
+      w: 24,
+      kind: "num"
+    }, {
+      key: "net",
+      label: "الصافي",
+      w: 28,
+      kind: "num"
+    }, {
+      key: "zakat",
+      label: "الزكاة",
+      w: 24,
+      kind: "num"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "الإجمالي",
+        pct: pdfPct(t.pct != null ? t.pct : 1),
+        share: pdfMoney(t.profitShare || 0),
+        bal: pdfMoney(t.currentBal || 0),
+        manual: pdfMoney(t.manual || 0),
+        net: pdfMoney(t.net || 0),
+        zakat: pdfMoney(t.zakat || 0)
+      }
+    }
+  });
+}
+window.selimBuildPartnersPdf = buildPartnersPdf;
 
 function buildDebtorsComparePdf({
   cmp,
@@ -21651,7 +21759,7 @@ function MainApp({
     /* 10.2: نفس التقارير بس مرسومة بالكود في jsPDF — نص حقيقي + تحميل مباشر */
     buildCodePdf: async (which, monthId) => {
       /* 10.3: كل تقرير ليه مولّد نصي بالكود بقى بينزل PDF على طول من غير نافذة طباعة */
-      const supported = ["home", "income_monthly", "income_annual", "balance", "debtors_top", "debtors_compare", "cs_customers_only", "expense_review", "trial", "branch_income"];
+      const supported = ["home", "income_monthly", "income_annual", "balance", "debtors_top", "debtors_compare", "customers_suppliers", "cs_customers_only", "cs_suppliers_only", "expense_review", "trial", "branch_income", "partners"];
       if (which.some(k => !supported.includes(k))) return null;
       const p = monthId ? sortedPeriods.find(x => x.id === monthId) : activePeriod;
       const mLabel = p ? `${MONTH_NAMES[p.month - 1]} ${p.year}` : "";
@@ -21730,15 +21838,35 @@ function MainApp({
           companyName: active.name
         }));
       }
-      if ((which.includes("customers_suppliers") || which.includes("cs_customers_only") || which.includes("cs_suppliers_only")) && typeof buildCustomersPdf === "function") {
+      if (which.includes("customers_suppliers") || which.includes("cs_customers_only") || which.includes("cs_suppliers_only")) {
         const cs2 = customersSuppliersReport(sortedPeriods, selectedYear);
-        if (cs2 && cs2.groups) add(d => buildCustomersPdf({
-          doc: d,
-          appendPage: !!d,
-          groups: cs2.groups,
-          companyName: active.name,
-          asOfLabel: cs2.asOfLabel
-        }));
+        if (cs2 && cs2.groups) {
+          const g2 = cs2.groups;
+          const wantC = which.includes("customers_suppliers") || which.includes("cs_customers_only");
+          const wantS = which.includes("customers_suppliers") || which.includes("cs_suppliers_only");
+          if (wantC) add(d => buildCustomersPdf({
+            doc: d,
+            appendPage: !!d,
+            groups: {
+              customerDebt: g2.customerDebt,
+              customerPrepaid: g2.customerPrepaid
+            },
+            companyName: active.name,
+            asOfLabel: cs2.asOfLabel,
+            side: "customers"
+          }));
+          if (wantS) add(d => buildCustomersPdf({
+            doc: d,
+            appendPage: !!d,
+            groups: {
+              customerDebt: g2.supplierDebt,
+              customerPrepaid: g2.supplierPrepaid
+            },
+            companyName: active.name,
+            asOfLabel: cs2.asOfLabel,
+            side: "suppliers"
+          }));
+        }
       }
       if (which.includes("expense_review") && typeof buildExpenseReviewPdf === "function") {
         const er = expenseVsSalesReport(sortedPeriods, selectedYear, null);
@@ -21768,7 +21896,7 @@ function MainApp({
           year: selectedYear
         }));
       }
-      if (which.includes("partners") && typeof buildPartnersPdf === "function" && partnersReport) add(d => buildPartnersPdf({
+      if (which.includes("partners") && partnersReport) add(d => buildPartnersPdf({
         doc: d,
         appendPage: !!d,
         rep: partnersReport,
