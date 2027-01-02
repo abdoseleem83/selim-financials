@@ -2775,7 +2775,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.9";
+const APP_VERSION = "10.10";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -10929,6 +10929,7 @@ function autoLandFor(el) {
 }
 function ExportBtns({
   companyName,
+  year,
   exportData,
   availableMonths,
   pdfTarget,
@@ -11130,7 +11131,7 @@ function ExportBtns({
         try {
           const doc = await buildCodePdf([k], pdfMonthSel);
           if (!doc) { failed.push(labelOf(k)); continue; }
-          const nm = `${labelOf(k)} ${selectedYear} لشركة ${active ? active.name : ""}`.trim();
+          const nm = `${labelOf(k)} ${year || ""} لشركة ${companyName || ""}`.replace(/\s+/g, " ").trim();
           doc.save(nm + ".pdf");
           saved++;
           await new Promise(r => setTimeout(r, 350));
@@ -11140,7 +11141,7 @@ function ExportBtns({
       }
       setPdfOpen(false);
       setBusyPdf(false);
-      if (!saved) alert("تعذّر تصدير التقارير المختارة.");
+      if (!saved) alert("تعذّر تصدير التقارير المختارة." + (failed.length ? "\nاللي فشل: " + failed.join("، ") : ""));
       else if (failed.length) alert(`اتصدّر ${saved} تقرير. اللي ما اتصدّرش: ${failed.join("، ")}.`);
       return;
     } catch (e) {
@@ -21742,6 +21743,7 @@ function MainApp({
     onToggleCompare: () => setStmtTab(stmtTab === "compare" ? "income_monthly" : "compare")
   }, /*#__PURE__*/React.createElement(ExportBtns, {
     companyName: active.name,
+    year: selectedYear,
     pdfTarget: {
       home: "print-home",
       income_monthly: "print-income",
