@@ -13,7 +13,7 @@
  * تخزين استجابات فايربيز في الكاش ممكن يورّي المستخدم بيانات قديمة.
  */
 
-const VERSION = "10.9";
+const VERSION = "10.10";
 const CACHE = "selim-shell-" + VERSION;
 
 const SHELL = [
