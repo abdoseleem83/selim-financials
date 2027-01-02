@@ -2565,7 +2565,13 @@ const Lightbulb = makeIcon("Lightbulb");
 /* ---------------------------------- ثوابت التصميم ---------------------------------- */
 
 const FONTS = `
-@import url('https://fonts.googleapis.com/css2?family=Markazi+Text:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+/* 9.13: الورق والشاشة بخط أريال. لو الجهاز مفيهوش أريال، بنستخدم Liberation Sans
+   المرفق في vendor/ — نفس مقاسات أريال بالظبط (metric-compatible)، والعربي بيروح
+   لخط النظام العربي. مفيش أي خط تاني في التطبيق. */
+@font-face { font-family: 'Liberation Sans'; src: url('vendor/LiberationSans-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Liberation Sans'; src: url('vendor/LiberationSans-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Arabic'; src: url('vendor/NotoSansArabic-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Arabic'; src: url('vendor/NotoSansArabic-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
 @media print {
   body * { visibility: hidden; }
   /* الكلاس هنا لازم يطابق اللي على العناصر فعلاً (print-area). كان مكتوب
@@ -2582,7 +2588,7 @@ const FONTS = `
     display: flex !important; position: fixed; bottom: 0; right: 0; left: 0;
     justify-content: space-between; gap: 16px;
     border-top: 1px solid #DCE4EC; padding: 6px 2px 0;
-    font-family: 'IBM Plex Sans Arabic', sans-serif; font-size: 11px;
+    font-family: Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif; font-size: 11px;
     font-weight: 600; color: #45566B; direction: rtl;
   }
 }
@@ -2654,7 +2660,7 @@ const FONTS = `
   --shadow-lg: 0 2px 4px rgba(15,41,66,0.06), 0 18px 44px -20px rgba(15,41,66,0.30);
 }
 body { background: var(--bg); }
-button, select, input, textarea { font-family: 'IBM Plex Sans Arabic', sans-serif; }
+button, select, input, textarea { font-family: Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif; }
 button { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .08s ease; }
 button:not(:disabled):active { transform: translateY(1px); }
 :where(button, a, select, input, textarea):focus-visible {
@@ -2746,7 +2752,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "9.12";
+const APP_VERSION = "9.13";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -2940,7 +2946,7 @@ function AccCode({
       color: "#45566B",
       fontSize: size || 10,
       fontWeight: 600,
-      fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       whiteSpace: "nowrap",
       verticalAlign: "middle",
       unicodeBidi: "isolate"
@@ -2983,7 +2989,7 @@ function SectionTitle({
     color: BLUE
   }), /*#__PURE__*/React.createElement("h2", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 22.4,
       fontWeight: 700,
       color: INK,
@@ -3367,7 +3373,7 @@ function CompanyList({
         border: `1px solid ${RULE}`,
         borderRadius: 6,
         padding: "5px 6px",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         fontSize: 12
       }
     }), /*#__PURE__*/React.createElement("button", {
@@ -3405,7 +3411,7 @@ function CompanyList({
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: {
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         fontSize: 13.2,
         fontWeight: 700,
         color: INK,
@@ -3485,7 +3491,7 @@ function CompanyList({
     }, "\u0635\u0627\u0641\u064A \u0631\u0628\u062D \u0622\u062E\u0631 \u0641\u062A\u0631\u0629"), /*#__PURE__*/React.createElement("div", {
       className: "num",
       style: {
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         fontSize: 15.2,
         fontWeight: 700,
         color: f.netProfit < 0 ? RED_INK : INK,
@@ -3595,7 +3601,7 @@ function UploadZone({
     }
   }), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 16.0,
       color: INK,
       marginBottom: 6
@@ -3637,7 +3643,7 @@ function UploadZone({
       border: "none",
       borderRadius: 8,
       padding: "10px 18px",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontWeight: 600,
       fontSize: 13.5,
       cursor: "pointer"
@@ -3669,7 +3675,7 @@ function UploadZone({
       border: `1.5px solid ${INK}`,
       borderRadius: 8,
       padding: "10px 18px",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontWeight: 600,
       fontSize: 13.5,
       cursor: "pointer"
@@ -3719,7 +3725,7 @@ function TreeConfirm({
     color: GREEN_INK
   }), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 16.0,
       color: INK
     }
@@ -3902,7 +3908,7 @@ function TreeColumnMap({
     dir: "ltr",
     style: {
       unicodeBidi: "isolate",
-      fontFamily: "ui-monospace, Menlo, monospace",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       color: INK
     }
   }, colSample(tree[fd.key]))))))));
@@ -3950,7 +3956,7 @@ function MappingConfirm({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 16.0,
       marginBottom: 4,
       color: INK
@@ -4096,7 +4102,7 @@ function ParentClassify({
         padding: "7px 12px",
         fontSize: 12,
         cursor: "pointer",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -4147,7 +4153,7 @@ function ParentClassify({
       border: `1px solid ${RULE}`,
       borderRadius: 8,
       padding: "9px 12px",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 13.5,
       marginBottom: 12
     }
@@ -4287,7 +4293,7 @@ function ClassifyTable({
       border: `1px solid ${RULE}`,
       borderRadius: 8,
       padding: "9px 12px",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 13.5
     }
   }), /*#__PURE__*/React.createElement("div", {
@@ -4868,7 +4874,7 @@ function StatementCard({
     }
   }, companyName && /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 16.0,
       fontWeight: 700,
       color: INK,
@@ -4877,7 +4883,7 @@ function StatementCard({
   }, companyName), /*#__PURE__*/React.createElement("div", {
     className: "stmt-title",
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 19.2,
       fontWeight: 700,
       color: INK
@@ -7873,7 +7879,7 @@ function downloadFileNow(payload) {
 // بيرجّع { img, ratio } — الـratio عشان نحسب ارتفاعه بالمليمتر حسب عرض الصفحة.
 async function buildFooterImg(land, pageNo, total) {
   const box = document.createElement("div");
-  box.style.cssText = `position:fixed;top:-99999px;right:0;width:${land ? 1250 : 900}px;background:#FFFFFF;color:#45566B;border-top:1px solid ${RULE};padding:8px 14px 4px;font-family:'IBM Plex Sans Arabic',sans-serif;font-size:15px;font-weight:600;direction:rtl;display:flex;justify-content:space-between;align-items:center;gap:16px;`;
+  box.style.cssText = `position:fixed;top:-99999px;right:0;width:${land ? 1250 : 900}px;background:#FFFFFF;color:#45566B;border-top:1px solid ${RULE};padding:8px 14px 4px;font-family:Arial,'Liberation Sans','Noto Sans Arabic','Helvetica Neue',sans-serif;font-size:15px;font-weight:600;direction:rtl;display:flex;justify-content:space-between;align-items:center;gap:16px;`;
   const who = document.createElement("span");
   who.textContent = PREPARER_LINE;
   // رقم الصفحة في النص — بيتبني لكل صفحة على حدة بعد ما نعرف العدد الكلي
@@ -8157,7 +8163,7 @@ async function addCanvasPages(pdf, canvas, contImg, land, isFirstStatement, foot
 }
 async function buildContHeaderImg(text, land) {
   const box = document.createElement("div");
-  box.style.cssText = `position:fixed;top:-99999px;right:0;width:${land ? 1250 : 900}px;background:#FFFFFF;color:${PDF_CALM.ink};border-bottom:1px solid ${PDF_CALM.line};padding:9px 14px;font-family:'IBM Plex Sans Arabic',sans-serif;font-size:15px;font-weight:600;text-align:center;direction:rtl;`;
+  box.style.cssText = `position:fixed;top:-99999px;right:0;width:${land ? 1250 : 900}px;background:#FFFFFF;color:${PDF_CALM.ink};border-bottom:1px solid ${PDF_CALM.line};padding:9px 14px;font-family:Arial,'Liberation Sans','Noto Sans Arabic','Helvetica Neue',sans-serif;font-size:15px;font-weight:600;text-align:center;direction:rtl;`;
   box.textContent = `${text} — تابع`;
   document.body.appendChild(box);
   try {
@@ -8667,7 +8673,7 @@ function normalizePrintType(root, table, factor) {
       if (Math.abs(v - fs) < Math.abs(best - fs)) best = v;
     });
     saved.push([e, e.getAttribute("style")]);
-    e.style.setProperty("font-family", "'IBM Plex Sans Arabic', sans-serif", "important");
+    e.style.setProperty("font-family", "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif", "important");
     e.style.setProperty("font-weight", "700", "important");
     e.style.setProperty("font-size", Math.round(best * mult * 10) / 10 + "px", "important");
   });
@@ -9739,7 +9745,7 @@ function DetailedIncomeStatement({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -9996,7 +10002,7 @@ function BalanceSheet({
       fontSize: 13.5,
       fontWeight: 700,
       cursor: "pointer",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, /*#__PURE__*/React.createElement(Pencil, {
     size: 14,
@@ -10025,7 +10031,13 @@ function BalanceSheet({
       maxHeight: "80vh",
       display: "flex",
       flexDirection: "column"
-    }
+    },
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-label": "اختيار حساب",
+    tabIndex: -1,
+    onKeyDown: (e) => { if (e.key === "Escape") { e.stopPropagation(); setBrowseOpen(false); } },
+    ref: (el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => { try { if (!el.contains(document.activeElement)) el.focus(); } catch (_) {} }, 40); } }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontWeight: 700,
@@ -10143,7 +10155,13 @@ function BalanceSheet({
       padding: 18,
       boxShadow: "0 12px 32px rgba(0,0,0,0.28)",
       width: "min(340px, 92vw)"
-    }
+    },
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-label": "تعديل التصنيف",
+    tabIndex: -1,
+    onKeyDown: (e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } },
+    ref: (el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => { try { if (!el.contains(document.activeElement)) el.focus(); } catch (_) {} }, 40); } }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontWeight: 700,
@@ -10187,7 +10205,7 @@ function BalanceSheet({
       marginBottom: 6,
       fontSize: 13,
       cursor: "pointer",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       color: g.k === "ignore" ? RED_INK : INK
     }
   }, g.l)), /*#__PURE__*/React.createElement(GhostBtn, {
@@ -10700,7 +10718,7 @@ function BalanceSheet({
         fontSize: 12.5,
         fontWeight: 700,
         cursor: "pointer",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
       }
     }, /*#__PURE__*/React.createElement(Pencil, {
       size: 13
@@ -10747,7 +10765,7 @@ function EquityStatement({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 19.2,
       fontWeight: 700,
       color: INK
@@ -10938,7 +10956,7 @@ function PartnersReport({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -11280,7 +11298,7 @@ function FixedAssetsReport({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -11701,7 +11719,7 @@ function ProfitDistribution({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -11882,7 +11900,7 @@ function TopDebtorsReport({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -12134,7 +12152,7 @@ function TopDebtorsCompareReport({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -12439,7 +12457,7 @@ function BranchIncomeReport({
       border: `1px solid ${RULE}`,
       borderRadius: 6,
       fontSize: 12.5,
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   })))), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -12524,7 +12542,7 @@ function BranchIncomeReport({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -12805,7 +12823,7 @@ function CustomersSuppliersReport({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -13004,7 +13022,7 @@ function ExpenseVsSalesReport({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700
     }
@@ -13040,7 +13058,7 @@ function ExpenseVsSalesReport({
     }
   }, "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0645\u0628\u064A\u0639\u0627\u062A"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 12.8,
       fontWeight: 700,
       color: INK,
@@ -13060,7 +13078,7 @@ function ExpenseVsSalesReport({
     }
   }, "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062A"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 12.8,
       fontWeight: 700,
       color: INK,
@@ -13080,7 +13098,7 @@ function ExpenseVsSalesReport({
     }
   }, "\u0646\u0633\u0628\u0629 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062A \u0645\u0646 \u0627\u0644\u0645\u0628\u064A\u0639\u0627\u062A"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 12.8,
       fontWeight: 700,
       color: overallRatio >= 0.3 ? RED_INK : INK,
@@ -13100,7 +13118,7 @@ function ExpenseVsSalesReport({
     }
   }, "\u0628\u0646\u0648\u062F \u062A\u0633\u062A\u062D\u0642 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 12.8,
       fontWeight: 700,
       color: flaggedCount > 0 ? RED_INK : GREEN_INK,
@@ -13274,7 +13292,7 @@ function KpiCard({
   }, label), /*#__PURE__*/React.createElement("div", {
     className: "num",
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: "clamp(19px, 5vw, 24px)",
       fontWeight: 700,
       lineHeight: 1.15,
@@ -13465,7 +13483,7 @@ function HomeDashboard({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 17.6,
       fontWeight: 700,
       color: INK
@@ -13872,7 +13890,7 @@ function ZakatStatement({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 20.8,
       fontWeight: 700,
       lineHeight: 1.25
@@ -13947,7 +13965,7 @@ function ZakatStatement({
     }
   }, "\u0633\u0639\u0631 \u0627\u0644\u062C\u0631\u0627\u0645: ", fmt(goldPrice), " \xD7 85 \u062C\u0631\u0627\u0645")), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 19.2,
       fontWeight: 700,
       color: GOLD,
@@ -14535,7 +14553,7 @@ function ZakatModule({
       flex: "1 1 190px",
       minWidth: 0,
       border: "none",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 14,
       fontWeight: 600,
       color: INK,
@@ -14563,7 +14581,7 @@ function ZakatModule({
       alignItems: "center",
       gap: 3,
       fontSize: 10.5,
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontWeight: 700
     }
   }, /*#__PURE__*/React.createElement(Pencil, {
@@ -14772,7 +14790,13 @@ function ZakatModule({
       maxHeight: "78vh",
       display: "flex",
       flexDirection: "column"
-    }
+    },
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-label": "اختيار حساب الزكاة",
+    tabIndex: -1,
+    onKeyDown: (e) => { if (e.key === "Escape") { e.stopPropagation(); setPickFor(null); setPickForItem(null); } },
+    ref: (el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => { try { if (!el.contains(document.activeElement)) el.focus(); } catch (_) {} }, 40); } }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontWeight: 700,
@@ -15191,7 +15215,13 @@ function ZakatModule({
       padding: 18,
       boxShadow: "0 12px 32px rgba(0,0,0,0.28)",
       width: "min(320px, 92vw)"
-    }
+    },
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-label": "معاينة حساب الزكاة",
+    tabIndex: -1,
+    onKeyDown: (e) => { if (e.key === "Escape") { e.stopPropagation(); setZakatPdf(null); } },
+    ref: (el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => { try { if (!el.contains(document.activeElement)) el.focus(); } catch (_) {} }, 40); } }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       textAlign: "center",
@@ -15285,7 +15315,7 @@ function ZakatModule({
       cursor: "pointer",
       background: zView === v.k ? INK : "transparent",
       color: zView === v.k ? CREAM : INK,
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, v.l))), /*#__PURE__*/React.createElement(GhostBtn, {
     icon: ScrollText,
@@ -15517,7 +15547,7 @@ function ZakatModule({
   }, companyName), /*#__PURE__*/React.createElement("div", {
     className: "stmt-title",
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 19.2,
       fontWeight: 700,
       color: INK
@@ -15930,7 +15960,7 @@ function ZakatModule({
     }
   }, "\u0627\u0644\u0632\u0643\u0627\u0629 \u0627\u0644\u0645\u0633\u062A\u062D\u0642\u0629 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\u0629"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 25.6,
       color: GOLD,
       fontWeight: 700
@@ -16171,7 +16201,7 @@ function CompareStatements({
     style: {
       padding: "8px 12px", borderRadius: 12, border: `1px solid ${cur === val ? "#1B4A93" : RULE}`,
       background: cur === val ? "#1B4A93" : "#fff", color: cur === val ? "#fff" : "#1B4A93",
-      fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, label);
   const controls = h(Card, { style: { padding: 14, marginBottom: 14, maxWidth: 900 }, className: "no-print" },
@@ -16359,7 +16389,7 @@ function StmtPicker({ stmtTab, setStmtTab, children }) {
   // أي تبويب مش داخل أقسام (لو اتضاف مستقبلاً) بيظهر في قسم «أخرى» بدل ما يختفي
   const rest = STMT_TABS.filter(t => !used.has(t.key)).map(t => t.key);
   const sections = rest.length ? [...STMT_SECTIONS, { title: "أخرى", keys: rest }] : STMT_SECTIONS;
-  const FONT = "'IBM Plex Sans Arabic', sans-serif";
+  const FONT = "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif";
   const cur = sections.find(sec => sec.keys.includes(stmtTab));
   const open = sections.find(sec => sec.title === openSec);
   const panel = { position: "absolute", top: "100%", left: 0, right: 0, zIndex: 3, marginTop: 6, background: "#fff", border: `1px solid ${RULE}`, borderRadius: 18, boxShadow: "0 14px 34px rgba(11,42,91,0.20)", padding: 10 };
@@ -16757,7 +16787,7 @@ function TrialBalanceView({
       padding: "7px 10px",
       fontSize: 11.5,
       cursor: "pointer",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, "\u062A\u0648\u0633\u064A\u0639 \u0627\u0644\u0643\u0644"), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
@@ -16777,7 +16807,7 @@ function TrialBalanceView({
       padding: "7px 10px",
       fontSize: 11.5,
       cursor: "pointer",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, "\u0637\u064A \u0627\u0644\u0643\u0644"))), !readOnly && onSetCategory && /*#__PURE__*/React.createElement(Card, {
     style: {
@@ -16807,7 +16837,7 @@ function TrialBalanceView({
       fontSize: 13,
       fontWeight: 700,
       cursor: "pointer",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, /*#__PURE__*/React.createElement(Pencil, {
     size: 14
@@ -16841,7 +16871,7 @@ function TrialBalanceView({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 16.8,
       fontWeight: 700
     }
@@ -17544,7 +17574,7 @@ function VerifyEmailGate({
     style: {
       minHeight: "100vh",
       background: CREAM,
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
@@ -17562,7 +17592,7 @@ function VerifyEmailGate({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 20.8,
       fontWeight: 700,
       color: INK,
@@ -18840,7 +18870,7 @@ function MainApp({
       style: {
         minHeight: "100vh",
         background: CREAM,
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
       },
       dir: "rtl"
     }, /*#__PURE__*/React.createElement("style", null, `:root{--selim-logo:url("${LOGO_URI}");}`, FONTS), /*#__PURE__*/React.createElement(SaveErrorBanner, null), /*#__PURE__*/React.createElement(SaveStatusBanner, {
@@ -18884,7 +18914,7 @@ function MainApp({
       }
     })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
       style: {
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         fontSize: 12.8,
         fontWeight: 700
       }
@@ -18892,7 +18922,7 @@ function MainApp({
       style: {
         fontSize: 10,
         opacity: 0.6,
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
       }
     }, "\xB7 \u0646\u0633\u062E\u0629 ", APP_VERSION)))), /*#__PURE__*/React.createElement("div", {
       style: {
@@ -19036,7 +19066,7 @@ function MainApp({
     style: {
       minHeight: "100vh",
       background: CREAM,
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     },
     dir: "rtl"
   }, /*#__PURE__*/React.createElement("style", null, `:root{--selim-logo:url("${LOGO_URI}");}`, FONTS), /*#__PURE__*/React.createElement("div", {
@@ -19121,7 +19151,7 @@ function MainApp({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 14.4,
       fontWeight: 700
     }
@@ -19215,7 +19245,7 @@ function MainApp({
         fontWeight: isActive ? 800 : 600,
         fontSize: 10.5,
         cursor: enabled ? "pointer" : "not-allowed",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         whiteSpace: "nowrap"
       }
     }, /*#__PURE__*/React.createElement("span", {
@@ -19404,7 +19434,7 @@ function MainApp({
       padding: "8px 12px",
       fontSize: 12.5,
       cursor: reapplyBusy ? "default" : "pointer",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, /*#__PURE__*/React.createElement(RefreshCw, {
     size: 13
@@ -19486,7 +19516,7 @@ function MainApp({
         padding: "5px",
         fontSize: 11,
         cursor: "pointer",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
       }
     }, /*#__PURE__*/React.createElement(Pencil, {
       size: 11
@@ -19545,7 +19575,7 @@ function MainApp({
       padding: "8px 12px",
       fontSize: 12.5,
       cursor: "pointer",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, "\uD83D\uDCE6 \u0623\u0631\u0634\u0641\u0629 \u0633\u0646\u0629 ", yr, " (", periods.filter(p => p.year === yr).length, " \u0634\u0647\u0631)")))), archives.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
@@ -19596,7 +19626,7 @@ function MainApp({
       padding: "7px",
       fontSize: 11.5,
       cursor: "pointer",
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif"
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif"
     }
   }, /*#__PURE__*/React.createElement(RefreshCw, {
     size: 11
@@ -19983,7 +20013,7 @@ function MainApp({
       setCmpInit(c => ({ kind: stmtTab === "balance" ? "balance" : "income", basis: stmtTab === "income_annual" ? "year" : "month", n: c.n + 1 }));
       setStmtTab("compare");
     },
-    style: { padding: "8px 14px", borderRadius: 12, border: "1px solid #1B4A93", background: "#fff", color: "#1B4A93", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "'IBM Plex Sans Arabic', sans-serif" }
+    style: { padding: "8px 14px", borderRadius: 12, border: "1px solid #1B4A93", background: "#fff", color: "#1B4A93", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif" }
   }, "قارن بنفس الفترة من السنة اللي فاتت")), stmtTab === "compare" && /*#__PURE__*/React.createElement(CompareStatements, {
     key: cmpInit.n,
     periods: sortedPeriods,
@@ -20219,7 +20249,7 @@ function AuthScreen() {
     style: {
       minHeight: "100vh",
       background: `linear-gradient(${INK} 0%, #17395B 40%, ${CREAM} 40.01%, ${CREAM} 100%)`,
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
@@ -20257,7 +20287,7 @@ function AuthScreen() {
     }
   })), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+      fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
       fontSize: 18.4,
       fontWeight: 700,
       color: "#fff",
@@ -20462,7 +20492,7 @@ function AppLock({
       style: {
         minHeight: "100vh",
         background: CREAM,
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -20486,7 +20516,7 @@ function AppLock({
       }
     }), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         fontSize: 15.2,
         fontWeight: 700,
         color: INK,
@@ -20553,7 +20583,7 @@ function Root() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+        fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
         color: "#5A6A80"
       }
     }, "\u062C\u0627\u0631\u0650 \u0627\u0644\u062A\u062D\u0645\u064A\u0644\u2026");
@@ -20589,7 +20619,7 @@ class ErrorBoundary extends React.Component {
         style: {
           minHeight: "100vh",
           background: CREAM,
-          fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+          fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
           padding: 24,
           display: "flex",
           alignItems: "center",
@@ -20606,7 +20636,7 @@ class ErrorBoundary extends React.Component {
         }
       }, /*#__PURE__*/React.createElement("div", {
         style: {
-          fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+          fontFamily: "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif",
           fontSize: 17.6,
           fontWeight: 700,
           color: RED_INK,
@@ -20678,7 +20708,7 @@ const pdNum = n => (n === null || n === undefined || isNaN(n)) ? "—" :
   (n < 0 ? "(" : "") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (n < 0 ? ")" : "");
 const pdPct = (v, base) => (base && isFinite(base) && base !== 0) ? (v / base * 100).toFixed(1) + "%" : "";
 const PD_CSS = `
-.pdoc{background:#fff;color:${PD.ink};font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;box-sizing:border-box}
+.pdoc{background:#fff;color:${PD.ink};font-family:Arial,'Liberation Sans','Noto Sans Arabic','Helvetica Neue',sans-serif;direction:rtl;box-sizing:border-box}
 .pdoc *{box-sizing:border-box}
 .pd-head{display:flex;align-items:flex-end;justify-content:space-between;background:${PD.ink};color:#fff;padding:14px 18px 13px;border-radius:4px 4px 0 0}
 .pd-co{font-size:21px;font-weight:700;letter-spacing:0}
@@ -21088,7 +21118,7 @@ const V = {
 };
 const money = n => (n===null||n===undefined||isNaN(n)) ? "—" : Math.abs(n).toLocaleString("en-US",{maximumFractionDigits:0});
 const moneyNeg = n => (n<0?"(":"") + money(n) + (n<0?")":"");
-const FONT = "'IBM Plex Sans Arabic', sans-serif";
+const FONT = "Arial, 'Liberation Sans', 'Noto Sans Arabic', 'Helvetica Neue', sans-serif";
 
 /* ---- CSS ---- */
 const CSS = `
