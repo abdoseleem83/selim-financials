@@ -396,7 +396,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.4";
+const APP_VERSION = "10.6";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -6805,7 +6805,7 @@ function pdfTableReport(opts) {
   const rowsIn = o.rows || [];
   const shortT = rowsIn.length + (o.grand ? 1 : 0) <= 9;
   /* 10.3: تقرير قصير بأعمدة كتير (زي دخل الفروع) بيطلع A5 أفقي: عرض كفاية وطول قصير */
-  const wideShort = shortT && (o.columns || []).length > 6;
+  const wideShort = shortT && (o.wide === true || (o.columns || []).length > 6);
   const land = (!!o.landscape && !shortT) || wideShort;
   const doc = o.doc || pdfDocNew(land ? "landscape" : "portrait", shortT ? "a5" : "a4");
   if (o.doc && o.appendPage) {
@@ -6825,7 +6825,7 @@ function pdfTableReport(opts) {
   const rowCount0 = rows.length + (o.grand ? 1 : 0);
   const avail0 = H - 14 - (M + 17 + 4 + ((o.kpis || []).length ? 19 : 0) + 8);
   const shortTable = shortT;
-  const rowH = o.rowH || (wideShort ? Math.min(16, avail0 / Math.max(rowCount0, 1)) : shortTable ? 15 : Math.min(13, Math.max(5.5, (avail0 - 1.5) / Math.max(rowCount0, 1))));
+  const rowH = o.rowH || (wideShort ? Math.min(16, (avail0 - 2) / Math.max(rowCount0, 1)) : shortTable ? 15 : Math.min(13, Math.max(5.5, (avail0 - 1.5) / Math.max(rowCount0, 1))));
   const headH = 8;
   const totalW = right - M;
   const fixedW = cols.reduce((s2, c) => s2 + (c.w || 0), 0);
@@ -6921,7 +6921,7 @@ function pdfTableReport(opts) {
     /* البلوك بيتوسّط رأسيًا: الفراغ فوق وتحت بالتساوي بدل ما يبان فاضي تحت */
     const blockH0 = rows.length * rowH + (o.grand ? rowH : 0);
     const gap0 = bottom - y - blockH0;
-    if (gap0 > 4) y += Math.min(gap0 / 2, 10);
+    if (gap0 > 4) y += Math.min(gap0 / 2, wideShort ? 2 : 10);
   }
   const newPage = () => {
     doc.addPage();
@@ -7382,6 +7382,425 @@ function buildDebtorsTopPdf({
     }
   });
 }
+
+/* 10.5: الأصول الثابتة وحركتها — تكلفة ومجمع إهلاك وصافي القيمة الدفترية */
+function buildFixedAssetsPdf({
+  fa,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const f = fa || {};
+  const cost = f.cost || [];
+  const acc = f.acc || [];
+  const tc = f.totalCost || {};
+  const ta = f.totalAcc || {};
+  const nb = f.netBook || {};
+  const cellsOf = r => ({
+    name: r.name || "",
+    open: pdfMoney(r.open || 0),
+    add: pdfMoney(r.add || 0),
+    ded: pdfMoney(r.ded || 0),
+    close: pdfMoney(r.close || 0)
+  });
+  const rows = [];
+  rows.push({
+    k: "sec",
+    label: "تكلفة الأصول الثابتة"
+  });
+  cost.forEach((r, i) => rows.push({
+    k: "it",
+    cells: Object.assign({
+      idx: String(i + 1)
+    }, cellsOf(r))
+  }));
+  rows.push({
+    k: "tot",
+    cells: Object.assign({}, cellsOf(tc), {
+      name: "إجمالي التكلفة"
+    })
+  });
+  rows.push({
+    k: "sec",
+    label: "مجمع الإهلاك"
+  });
+  acc.forEach((r, i) => rows.push({
+    k: "it",
+    cells: Object.assign({
+      idx: String(i + 1)
+    }, cellsOf(r))
+  }));
+  rows.push({
+    k: "tot",
+    cells: Object.assign({}, cellsOf(ta), {
+      name: "إجمالي مجمع الإهلاك"
+    })
+  });
+  return pdfTableReport({
+    doc,
+    appendPage,
+    wide: true,
+    companyName,
+    title: "الأصول الثابتة وحركتها " + year,
+    subtitle: "حركة السنة المالية",
+    kpis: [{
+      label: "إجمالي التكلفة",
+      value: pdfMoney(tc.close || 0),
+      sub: "آخر الفترة"
+    }, {
+      label: "مجمع الإهلاك",
+      value: pdfMoney(ta.close || 0),
+      sub: "آخر الفترة"
+    }, {
+      label: "صافي القيمة الدفترية",
+      value: pdfMoney(nb.close || 0),
+      sub: "التكلفة − المجمع"
+    }, {
+      label: "مصروف الإهلاك",
+      value: pdfMoney(f.depExpense || 0),
+      sub: "خلال السنة"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "الأصل / الحساب",
+      w: 62,
+      kind: "txt"
+    }, {
+      key: "open",
+      label: "افتتاحي",
+      w: 26,
+      kind: "num"
+    }, {
+      key: "add",
+      label: "إضافات",
+      w: 26,
+      kind: "num"
+    }, {
+      key: "ded",
+      label: "استهلاكات",
+      w: 26,
+      kind: "num"
+    }, {
+      key: "close",
+      label: "إقفالي",
+      w: 26,
+      kind: "num"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "صافي القيمة الدفترية",
+        close: pdfMoney(nb.close || 0)
+      }
+    }
+  });
+}
+window.selimBuildFixedAssetsPdf = buildFixedAssetsPdf;
+
+/* 10.5: الزكاة — وعاء ونصاب وحصة كل شريك والمستحق */
+function buildZakatPdf({
+  zk,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const z = zk || {};
+  const list = z.partners || [];
+  const rows = list.map((p2, i) => ({
+    k: "it",
+    cells: {
+      idx: String(i + 1),
+      name: p2.name || "",
+      pct: pdfPct(p2.pct),
+      amount: pdfMoney(p2.amount || 0),
+      share: pdfMoney(p2.share || 0),
+      current: pdfMoney(p2.current || 0),
+      due: pdfMoney(p2.due || 0)
+    }
+  }));
+  return pdfTableReport({
+    doc,
+    appendPage,
+    companyName,
+    title: "حساب الزكاة " + year,
+    subtitle: "وعاء الزكاة والنصاب والمستحق على كل شريك",
+    kpis: [{
+      label: "وعاء الزكاة",
+      value: pdfMoney(z.base || 0),
+      sub: "الأصول − الخصوم"
+    }, {
+      label: "النصاب",
+      value: pdfMoney(z.nisab || 0),
+      sub: "سعر الذهب × 85 جم"
+    }, {
+      label: "المستحق",
+      value: pdfMoney(z.totalDue || 0),
+      sub: "على الشركاء"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "الشريك",
+      w: 50,
+      kind: "txt"
+    }, {
+      key: "pct",
+      label: "النسبة",
+      w: 18,
+      kind: "pct"
+    }, {
+      key: "amount",
+      label: "رأس ماله",
+      w: 28,
+      kind: "num"
+    }, {
+      key: "share",
+      label: "حصته من الوعاء",
+      w: 32,
+      kind: "num"
+    }, {
+      key: "current",
+      label: "جاري الشريك",
+      w: 28,
+      kind: "num"
+    }, {
+      key: "due",
+      label: "الزكاة المستحقة",
+      w: 30,
+      kind: "num"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "إجمالي الزكاة المستحقة",
+        due: pdfMoney(z.totalDue || 0)
+      }
+    }
+  });
+}
+window.selimBuildZakatPdf = buildZakatPdf;
+
+/* 10.6: قائمة توزيع الأرباح — نفس أعمدة مستند الشاشة، مرسومة بالكود */
+function buildProfitDistPdf({
+  dist,
+  upTo,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const d = dist || {};
+  const list = d.partners || [];
+  const t = d.totals || {};
+  const rows = list.map((p2, i) => ({
+    k: "it",
+    cells: {
+      idx: String(i + 1),
+      name: p2.name || "",
+      capital: pdfMoney(p2.capital || 0),
+      pct: pdfPct(p2.pct || 0),
+      share: pdfMoney(p2.profitShare || 0),
+      bal: pdfMoney(p2.currentBal || 0),
+      net: pdfMoney(p2.net || 0)
+    }
+  }));
+  (d.warnings || []).forEach(w => rows.push({
+    k: "note",
+    text: "تنبيه: " + w
+  }));
+  return pdfTableReport({
+    doc,
+    appendPage,
+    companyName,
+    title: "قائمة توزيع الأرباح " + year,
+    subtitle: "التوزيع بنسبة رأس المال" + (upTo ? " — حتى نهاية " + upTo : ""),
+    kpis: [{
+      label: "صافي ربح السنة",
+      value: pdfMoney(d.netProfit || 0),
+      sub: "القابل للتوزيع"
+    }, {
+      label: "رأس المال",
+      value: pdfMoney(t.capital || 0),
+      sub: list.length + " شريك"
+    }, {
+      label: "أنصبة الشركاء",
+      value: pdfMoney(t.profitShare || 0),
+      sub: "من ربح السنة"
+    }, {
+      label: "إجمالي المستحق",
+      value: pdfMoney(t.net || 0),
+      sub: "نصيب + جاري"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "الشريك",
+      w: 46,
+      kind: "txt"
+    }, {
+      key: "capital",
+      label: "رأس المال",
+      w: 28,
+      kind: "num"
+    }, {
+      key: "pct",
+      label: "النسبة",
+      w: 16,
+      kind: "pct"
+    }, {
+      key: "share",
+      label: "نصيبه من الربح",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "bal",
+      label: "جاري الشريك",
+      w: 28,
+      kind: "num"
+    }, {
+      key: "net",
+      label: "الإجمالي",
+      w: 28,
+      kind: "num"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "الإجمالي",
+        capital: pdfMoney(t.capital || 0),
+        pct: "100%",
+        share: pdfMoney(t.profitShare || 0),
+        bal: pdfMoney(t.currentBal || 0),
+        net: pdfMoney(t.net || 0)
+      }
+    }
+  });
+}
+window.selimBuildProfitDistPdf = buildProfitDistPdf;
+
+/* 10.6: قائمة التغير في حقوق الملكية — رصيد أول المدة والحركة والرصيد الإقفالي */
+function buildEquityPdf({
+  rows: allRows,
+  opening,
+  f,
+  profitClosed,
+  periodLabel,
+  companyName,
+  year,
+  doc,
+  appendPage
+}) {
+  const figs = f || {};
+  const openMap = opening || {};
+  const eq = (allRows || []).filter(r => r.category === "equity");
+  const profitAdd = profitClosed ? 0 : figs.netProfit || 0;
+  const closingOf = r => figs.val ? figs.val(r) : 0;
+  let totalOpening = 0;
+  let totalClosing = 0;
+  const rows = eq.map((r, i) => {
+    const open = Number(openMap[r.id] || 0);
+    const close = closingOf(r);
+    totalOpening += open;
+    totalClosing += close;
+    return {
+      k: "it",
+      neg: close - open < 0,
+      cells: {
+        idx: String(i + 1),
+        name: r.name || "",
+        open: pdfMoney(open),
+        move: pdfMoney(close - open),
+        close: pdfMoney(close)
+      }
+    };
+  });
+  rows.push({
+    k: "it",
+    cells: {
+      name: "صافي ربح الفترة" + (profitClosed ? " (مُقفَّل على جاري الشركاء)" : ""),
+      open: "",
+      move: pdfMoney(profitAdd),
+      close: pdfMoney(profitAdd)
+    }
+  });
+  return pdfTableReport({
+    doc,
+    appendPage,
+    companyName,
+    title: "قائمة التغير في حقوق الملكية " + year,
+    subtitle: periodLabel || "",
+    rowH: Math.min(22, Math.max(15, 118 / Math.max(rows.length + 1, 1))),
+    kpis: [{
+      label: "رصيد أول الفترة",
+      value: pdfMoney(totalOpening),
+      sub: "حقوق الملكية"
+    }, {
+      label: "الحركة",
+      value: pdfMoney(totalClosing - totalOpening + profitAdd),
+      sub: "خلال الفترة"
+    }, {
+      label: "رصيد آخر الفترة",
+      value: pdfMoney(totalClosing + profitAdd),
+      sub: "إقفالي"
+    }],
+    columns: [{
+      key: "idx",
+      label: "م",
+      w: 10,
+      kind: "idx"
+    }, {
+      key: "name",
+      label: "البند",
+      w: 58,
+      kind: "txt"
+    }, {
+      key: "open",
+      label: "رصيد أول الفترة",
+      w: 34,
+      kind: "num"
+    }, {
+      key: "move",
+      label: "الحركة",
+      w: 30,
+      kind: "num"
+    }, {
+      key: "close",
+      label: "رصيد آخر الفترة",
+      w: 34,
+      kind: "num"
+    }],
+    rows,
+    grand: {
+      k: "grand",
+      cells: {
+        name: "الإجمالي",
+        open: pdfMoney(totalOpening),
+        move: pdfMoney(totalClosing - totalOpening + profitAdd),
+        close: pdfMoney(totalClosing + profitAdd)
+      }
+    }
+  });
+}
+window.selimBuildEquityPdf = buildEquityPdf;
+
 
 /* 10.4: أرباح وزكاة الشركاء — جدول واحد بنفس المحرك */
 function buildPartnersPdf({
@@ -19380,7 +19799,7 @@ function MainApp({
     /* 10.2: نفس التقارير بس مرسومة بالكود في jsPDF — نص حقيقي + تحميل مباشر */
     buildCodePdf: async (which, monthId) => {
       /* 10.3: كل تقرير ليه مولّد نصي بالكود بقى بينزل PDF على طول من غير نافذة طباعة */
-      const supported = ["home", "income_monthly", "income_annual", "balance", "debtors_top", "debtors_compare", "customers_suppliers", "cs_customers_only", "cs_suppliers_only", "expense_review", "trial", "branch_income", "partners"];
+      const supported = ["home", "income_monthly", "income_annual", "balance", "debtors_top", "debtors_compare", "customers_suppliers", "cs_customers_only", "cs_suppliers_only", "expense_review", "trial", "branch_income", "partners", "fixed_assets", "zakat", "profit_dist", "equity"];
       if (which.some(k => !supported.includes(k))) return null;
       const p = monthId ? sortedPeriods.find(x => x.id === monthId) : activePeriod;
       const mLabel = p ? `${MONTH_NAMES[p.month - 1]} ${p.year}` : "";
@@ -19499,6 +19918,39 @@ function MainApp({
           year: selectedYear
         }));
       }
+      if (which.includes("profit_dist") && profitDist && profitDist.dist && profitDist.dist.totals && typeof buildProfitDistPdf === "function") add(d => buildProfitDistPdf({
+        doc: d,
+        appendPage: !!d,
+        dist: profitDist.dist,
+        upTo: profitDist.upTo,
+        companyName: active.name,
+        year: selectedYear
+      }));
+      if (which.includes("equity") && activePeriod && figures && typeof buildEquityPdf === "function") add(d => buildEquityPdf({
+        doc: d,
+        appendPage: !!d,
+        rows: activePeriod.rows,
+        opening: active.opening || {},
+        f: figures,
+        profitClosed: !!(balanceFigures && balanceFigures.profitClosed),
+        periodLabel: monthlyPeriodLabel,
+        companyName: active.name,
+        year: selectedYear
+      }));
+      if (which.includes("fixed_assets") && fixedAssets && !fixedAssets.empty && typeof buildFixedAssetsPdf === "function") add(d => buildFixedAssetsPdf({
+        doc: d,
+        appendPage: !!d,
+        fa: fixedAssets,
+        companyName: active.name,
+        year: selectedYear
+      }));
+      if (which.includes("zakat") && zakatLive && typeof buildZakatPdf === "function") add(d => buildZakatPdf({
+        doc: d,
+        appendPage: !!d,
+        zk: zakatLive,
+        companyName: active.name,
+        year: selectedYear
+      }));
       if (which.includes("trial") && activePeriod && typeof buildTrialPdf === "function") add(d => buildTrialPdf({
         doc: d,
         appendPage: !!d,
