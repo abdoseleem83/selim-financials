@@ -2775,7 +2775,7 @@ const BLUE_DEEP = "#173F86";
 const LABEL = "#3C5876";
 const RED_INK = "#B3362C";
 const GREEN_INK = "#1F5FBF";
-const APP_VERSION = "10.6";
+const APP_VERSION = "10.7";
 
 /* 8.13: نسخة من مسودة الشغل في IndexedDB
    المسودة (الشيت اللي اتحلّل ولسه ما اتسجلش على السيرفر) كانت بتضيع لو الصفحة اتقفلت.
@@ -11233,6 +11233,9 @@ function ExportBtns({
     k: "balance",
     l: "المركز المالي"
   }, {
+    k: "equity",
+    l: "التغير في حقوق الملكية"
+  }, {
     k: "debtors_top",
     l: "أكبر العملاء مديونية"
   }, {
@@ -11270,7 +11273,12 @@ function ExportBtns({
     l: "حساب الزكاة"
   }];
   if (!exportData) return null;
-  const doExport = () => {
+  /* 10.7: طول ما الحفظ/التصدير شغال التحديث التلقائي بيستنى */
+  const withBusy = fn => async (...args) => {
+    try { if (window.__selimBusyPush) window.__selimBusyPush(); } catch (e) {}
+    try { return await fn(...args); } finally { try { if (window.__selimBusyPop) window.__selimBusyPop(); } catch (e) {} }
+  };
+  const doExport0 = () => {
     const which = Object.keys(sel).filter(k => sel[k]);
     if (!which.length) {
       alert("اختر قائمة واحدة على الأقل");
@@ -11283,7 +11291,8 @@ function ExportBtns({
       alert("تعذّر التصدير: " + e.message);
     }
   };
-  const doPdfSingle = async () => {
+  const doExport = withBusy(doExport0);
+  const doPdfSingle0 = async () => {
     setBusyPdf(true);
     try {
       let payload = null;
@@ -11337,7 +11346,7 @@ function ExportBtns({
     }
     setBusyPdf(false);
   };
-  const doPdfMulti = async () => {
+  const doPdfMulti0 = async () => {
     const which = Object.keys(pdfSel).filter(k => pdfSel[k]);
     if (!which.length) {
       alert("اختر قائمة واحدة على الأقل");
@@ -11362,6 +11371,8 @@ function ExportBtns({
     }
     setBusyPdf(false);
   };
+  const doPdfSingle = withBusy(doPdfSingle0);
+  const doPdfMulti = withBusy(doPdfMulti0);
   const Modal = ({
     children,
     onClose,
@@ -20031,6 +20042,30 @@ function MainApp({
   };
   const [activePeriodId, setActivePeriodId] = useState(null);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+
+  /* 10.7: التحديث التلقائي بياخد لقطة من مكان المستخدم قبل ما يعيد التحميل،
+     ويرجّعه بعد التحديث — نفس القائمة المفتوحة ونفس الشركة والشهر. */
+  useEffect(() => {
+    try {
+      window.__selimSnapshotUI = () => ({
+        screen,
+        activeId,
+        step,
+        stmtTab,
+        activePeriodId,
+        selectedYear
+      });
+      window.__selimApplyUI = s2 => {
+        if (!s2) return;
+        try { if (s2.activeId) setActiveId(s2.activeId); } catch (e) {}
+        try { if (s2.screen) setScreen(s2.screen); } catch (e) {}
+        try { if (s2.step) setStep(s2.step); } catch (e) {}
+        try { if (s2.stmtTab) setStmtTab(s2.stmtTab); } catch (e) {}
+        try { if (s2.activePeriodId) setActivePeriodId(s2.activePeriodId); } catch (e) {}
+        try { if (s2.selectedYear) setSelectedYear(s2.selectedYear); } catch (e) {}
+      };
+    } catch (e) {}
+  }, [screen, activeId, step, stmtTab, activePeriodId, selectedYear]);
 
   // استرجاع آخر مكان كان فيه المستخدم عند فتح التطبيق تاني (بدل الرجوع لقائمة الشركات دايمًا)
   const [navReady, setNavReady] = useState(false);
