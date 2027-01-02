@@ -171,7 +171,7 @@ try {
   window.selimExportJSON816 = exportAll;
 })();
 </script>
-<script src="app.js?v=10.6"></script>
+<script src="app.js?v=10.7"></script>
 <script>
 /* 8.21: البند ٩ — أول ما خانة كتابة تتاخد تركيز: الشريط السفلي يختفي، والصفحة تزق
    الخانة للنص بعد ما الكيبورد يفتح، ولو visualViewport متاح المسافة السفلية بتتظبط على ارتفاع الكيبورد.
@@ -269,52 +269,208 @@ try {
 })();
 </script>
 <script>
-  // تسجيل الـ Service Worker — التطبيق يفتح من غير إنترنت بعد أول زيارة
-  if ("serviceWorker" in navigator) {
+  // تسجيل الـ Service Worker — والتحديث بقى إجباري وتلقائي (10.7)
+  //
+  // القواعد:
+  //  1) أول ما البرنامج يفتح بيفحص، وبعدين كل 5 دقايق وعند رجوع التبويب.
+  //  2) لو المستخدم بيكتب أو بيدخل بيانات (خانة عليها تركيز، أو كتب خلال آخر دقيقة،
+  //     أو حفظ/تصدير شغال) بيأجل التحديث، ويفضل يفحص، وبعد 10 دقايق بيحدّث برضه.
+  //  3) قبل التحديث بيحفظ الحالة (المسودة + الخانات المكتوبة + مكان الوقوف) ويرجّعها.
+  //  4) شريط صغير «جارٍ التحديث…» بدل ما البرنامج يقفل فجأة.
+  //  5) مفيش حلقة: بعد التحديث بيهدى 90 ثانية قبل ما يجرّب تاني.
+  //  6) مفيش نت؟ بيكمّل عادي ويجرّب تاني لما النت يرجع.
+  (function () {
+    if (!("serviceWorker" in navigator)) return;
+
+    var MAX_DEFER_MS = 10 * 60 * 1000;   // أقصى تأجيل
+    var TYPING_GRACE_MS = 60 * 1000;     // «بيكتب دلوقتي»
+    var RETRY_MS = 20 * 1000;            // إعادة فحص التأجيل
+    var CHECK_MS = 5 * 60 * 1000;        // فحص نسخة جديدة
+    var SNAP_KEY = "selim_upd_snap_107";
+    var AT_KEY = "selim_upd_at_107";
+    var RELOAD_KEY = "selim_upd_reload_107";
+
+    var reg = null, pending = null, busyWork = 0, lastInput = 0, busySince = 0;
+    var applying = false, reloaded = false;
+    var hadController = !!navigator.serviceWorker.controller;
+
+    function now() { return Date.now(); }
+
+    /* ---------- إن المستخدم شغال ---------- */
+    function onInput() { lastInput = now(); }
+    ["input", "keydown", "compositionstart", "paste", "change"].forEach(function (ev) {
+      document.addEventListener(ev, onInput, true);
+    });
+    window.__selimBusyPush = function () { busyWork++; };
+    window.__selimBusyPop = function () { busyWork = Math.max(0, busyWork - 1); };
+
+    function editableFocus() {
+      var a = document.activeElement;
+      if (!a) return false;
+      if (a.isContentEditable) return true;
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+      var t = (a.type || "").toLowerCase();
+      return t !== "checkbox" && t !== "radio" && t !== "button" && t !== "submit";
+    }
+    function isBusy() {
+      var b = editableFocus() || (now() - lastInput < TYPING_GRACE_MS) || busyWork > 0;
+      if (b) { if (!busySince) busySince = now(); } else { busySince = 0; }
+      return b;
+    }
+    function mustWait() {
+      if (!isBusy()) return false;
+      return !(busySince && (now() - busySince) >= MAX_DEFER_MS);
+    }
+
+    /* ---------- حفظ الحالة قبل التحديث ---------- */
+    function pathOf(el) {
+      var parts = [];
+      while (el && el.nodeType === 1 && el !== document.body) {
+        var par = el.parentNode, i = 0, sib = par ? par.children : [];
+        for (var k = 0; k < sib.length; k++) { if (sib[k] === el) { i = k; break; } }
+        parts.unshift(el.tagName + ":" + i + (el.id ? "#" + el.id : ""));
+        el = par;
+      }
+      return parts.join(">");
+    }
+    function collectFields() {
+      var out = [];
+      var els = document.querySelectorAll("input,textarea,select");
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i], t = (el.type || "").toLowerCase();
+        if (t === "password" || t === "file" || t === "submit" || t === "button" || t === "hidden") continue;
+        var v = (t === "checkbox" || t === "radio") ? (el.checked ? "1" : "") : el.value;
+        if (!v) continue;
+        out.push({ k: pathOf(el), v: String(v), t: t });
+      }
+      return out;
+    }
+    function setNative(el, v) {
+      try {
+        var proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : el.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        var desc = Object.getOwnPropertyDescriptor(proto, "value");
+        if (desc && desc.set) desc.set.call(el, v); else el.value = v;
+      } catch (e) { try { el.value = v; } catch (e2) {} }
+      try { el.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
+      try { el.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {}
+    }
+    function applyFields(list) {
+      (list || []).forEach(function (f) {
+        var el = null;
+        try {
+          var parts = f.k.split(">"), node = document.body;
+          for (var i = 0; i < parts.length && node; i++) {
+            var seg = parts[i].split("#"), tag = seg[0].split(":")[0], idx = parseInt(seg[0].split(":")[1], 10) || 0;
+            var kids = node.children, hits = [];
+            for (var k = 0; k < kids.length; k++) { if (kids[k].tagName === tag) hits.push(kids[k]); }
+            node = hits[idx] || null;
+          }
+          el = node;
+        } catch (e) { el = null; }
+        if (!el || el.tagName !== "INPUT" && el.tagName !== "TEXTAREA" && el.tagName !== "SELECT") return;
+        if (f.t === "checkbox" || f.t === "radio") { if (el.checked !== (f.v === "1")) el.click(); return; }
+        if (el.value !== f.v) setNative(el, f.v);
+      });
+    }
+    function saveSnapshot() {
+      var snap = { at: now(), scroll: window.scrollY || 0, fields: collectFields(), ui: null };
+      try { if (window.__selimSnapshotUI) snap.ui = window.__selimSnapshotUI(); } catch (e) {}
+      try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch (e) {}
+      try { if (window.__selimFlushDraft814) window.__selimFlushDraft814(); } catch (e) {}
+    }
+    function restoreSnapshot() {
+      var snap = null;
+      try { snap = JSON.parse(localStorage.getItem(SNAP_KEY) || "null"); } catch (e) {}
+      if (!snap || (now() - (snap.at || 0)) > 5 * 60 * 1000) return;
+      try { localStorage.removeItem(SNAP_KEY); } catch (e) {}
+      try { if (snap.ui && window.__selimApplyUI) window.__selimApplyUI(snap.ui); } catch (e) {}
+      [500, 1500, 3000].forEach(function (d) {
+        setTimeout(function () {
+          applyFields(snap.fields || []);
+          if (snap.scroll) { try { window.scrollTo(0, snap.scroll); } catch (e) {} }
+        }, d);
+      });
+    }
+
+    /* للتشخيص والاختبار: حالة التحديث من غير أي أسرار */
+    window.__selimUpdState = function () {
+      return { pending: !!pending, applying: applying, busy: isBusy(), busySince: busySince, hadController: hadController, at: lastInput };
+    };
+
+    /* ---------- شريط «جارٍ التحديث…» ---------- */
+    function showBar() {
+      if (document.getElementById("updBar107")) return;
+      var el = document.createElement("div");
+      el.id = "updBar107";
+      el.setAttribute("dir", "rtl");
+      el.style.cssText = "position:fixed;left:10px;right:10px;top:8px;z-index:99999;display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;background:#0C3C6B;border:1px solid rgba(255,255,255,.28);color:#fff;font:inherit;font-size:12.5px;line-height:1.6;box-shadow:0 6px 24px rgba(0,0,0,.3)";
+      el.innerHTML = '<span style="width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;display:inline-block;animation:selimSpin107 .8s linear infinite"></span><span style="flex:1;min-width:0">جارٍ التحديث…</span>';
+      var st = document.createElement("style");
+      st.textContent = "@keyframes selimSpin107{to{transform:rotate(360deg)}}";
+      document.head.appendChild(st);
+      document.body.appendChild(el);
+    }
+
+    /* ---------- تنفيذ التحديث ---------- */
+    function reloadNow() {
+      if (reloaded) return;
+      reloaded = true;
+      try { sessionStorage.setItem(RELOAD_KEY, "1"); } catch (e) {}
+      try { location.reload(); } catch (e) {}
+    }
+    function applyUpdate() {
+      if (applying) return;
+      applying = true;
+      try { localStorage.setItem(AT_KEY, String(now())); } catch (e) {}
+      saveSnapshot();
+      showBar();
+      setTimeout(function () {
+        try { if (reg && reg.waiting) reg.waiting.postMessage("skip-waiting"); } catch (e) {}
+        setTimeout(reloadNow, 1400);
+      }, 450);
+    }
+    function recentlyUpdated() {
+      try { return (now() - Number(localStorage.getItem(AT_KEY) || 0)) < 90000; } catch (e) { return false; }
+    }
+    function tryActivate() {
+      if (applying || !pending) return;
+      if (recentlyUpdated()) { pending = null; return; }
+      if (mustWait()) { setTimeout(tryActivate, RETRY_MS); return; }
+      applyUpdate();
+    }
+    function track(worker) {
+      if (!worker) return;
+      pending = worker;
+      worker.addEventListener("statechange", function () {
+        if (worker.state === "installed") { pending = worker; tryActivate(); }
+      });
+    }
+    function checkUpd() {
+      if (!reg) return;
+      if (reg.waiting) { pending = reg.waiting; tryActivate(); return; }
+      try { reg.update().then(function () { if (reg.waiting) { pending = reg.waiting; tryActivate(); } }).catch(function () {}); } catch (e) {}
+    }
+
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController) { hadController = true; return; }   // أول تسجيل: مفيش إعادة تحميل
+      reloadNow();
+    });
+
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("sw.js").then(function (reg) {
-        /* 8.12: بدل ما التطبيق يفضل على كود قديم من غير ما حد يعرف، بنشوف لو فيه إصدار جديد
-           وبنعرض شريط «فيه تحديث — اضغط». مفيش أي إعادة تحميل لوحدها، والضغط بيترفض
-           لو فيه نافذة مفتوحة أو خانة بتتكتب. */
-        var _updShown = false;
-        function showUpdBar() {
-          if (_updShown || document.getElementById("updBar812")) return;
-          _updShown = true;
-          var el = document.createElement("div");
-          el.id = "updBar812";
-          el.setAttribute("dir", "rtl");
-          el.style.cssText = "position:fixed;left:10px;right:10px;top:8px;z-index:99998;display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:#0C3C6B;border:1px solid rgba(255,255,255,.3);color:#fff;font-size:12px;line-height:1.6;box-shadow:0 6px 24px rgba(0,0,0,.3)";
-          el.innerHTML = '<span style="flex:1;min-width:0">فيه تحديث جديد للتطبيق جاهز</span><button type="button" id="updBtn812" style="flex:0 0 auto;background:#fff;border:0;color:#0C3C6B;border-radius:9px;font:inherit;font-weight:700;padding:5px 10px;cursor:pointer">حدّث دلوقتي</button><button type="button" id="updClose812" aria-label="إغلاق" style="flex:0 0 auto;background:transparent;border:0;color:inherit;font-size:18px;line-height:1;padding:0 4px;cursor:pointer">×</button>';
-          document.body.appendChild(el);
-          el.querySelector("#updBtn812").onclick = function () {
-            var a = document.activeElement;
-            if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
-              alert("انت بتكتب دلوقتي. خلّص وبعدين اضغط تحديث");
-              return;
-            }
-            try { reg.waiting && reg.waiting.postMessage("skip-waiting"); } catch (e) {}
-            try { sessionStorage.setItem("selim_swReload812", "1"); } catch (e) {}
-            setTimeout(function () { location.reload(); }, 500);
-          };
-          el.querySelector("#updClose812").onclick = function () { el.style.display = "none"; _updShown = false; };
-        }
-        function checkUpd() {
-          try {
-            reg.update().then(function () { if (reg.waiting) showUpdBar(); }).catch(function () {});
-          } catch (e) {}
-        }
-        navigator.serviceWorker.addEventListener("controllerchange", function () {
-          try { if (sessionStorage.getItem("selim_swReload812")) return; } catch (e) {}
-          showUpdBar();
-        });
-        setTimeout(checkUpd, 8000);
-        setInterval(checkUpd, 15 * 60 * 1000);
-        document.addEventListener("visibilitychange", function () {
-          if (!document.hidden) checkUpd();
-        });
+      try { if (sessionStorage.getItem(RELOAD_KEY)) { sessionStorage.removeItem(RELOAD_KEY); restoreSnapshot(); } } catch (e) {}
+      navigator.serviceWorker.register("sw.js").then(function (r) {
+        reg = r;
+        if (r.waiting) { pending = r.waiting; }
+        r.addEventListener("updatefound", function () { track(r.installing); });
+        setTimeout(checkUpd, 1200);
+        setInterval(checkUpd, CHECK_MS);
+        setInterval(function () { if (pending) tryActivate(); }, RETRY_MS);
+        document.addEventListener("visibilitychange", function () { if (!document.hidden) checkUpd(); });
+        window.addEventListener("online", checkUpd);
       }).catch(function () {});
     });
-  }
+  })();
 </script>
 </body>
 </html>
+
